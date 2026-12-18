@@ -71,10 +71,10 @@ describe('CCAvenue Production Integration (Unit & Flow Verification)', () => {
       expect(validProd.CCAVENUE_MODE).toBe('production');
     });
 
-    it('resolves yakritmedh.santharisingh.com and apiyakritmedh.santharising.com origins while blocking open redirects', () => {
+    it('resolves yakritmedh.santharisingh.com and apiyakritmedh.santharisingh.com origins while blocking open redirects', () => {
       const cfg = makeMockConfig({
         FRONTEND_URL: 'https://yakritmedh.santharisingh.com,http://localhost:5173',
-        BACKEND_URL: 'https://apiyakritmedh.santharising.com',
+        BACKEND_URL: 'https://apiyakritmedh.santharisingh.com',
       });
       const ccaConfig = new CcavenueConfigService(cfg);
 
@@ -84,9 +84,9 @@ describe('CCAvenue Production Integration (Unit & Flow Verification)', () => {
       expect(ccaConfig.resolveFrontendBaseUrl('https://evil-attacker.com/checkout')).toBe(
         'https://yakritmedh.santharisingh.com',
       );
-      expect(ccaConfig.resolveCallbackUrls('apiyakritmedh.santharising.com')).toEqual({
-        redirectUrl: 'https://apiyakritmedh.santharising.com/api/payments/ccavenue/callback',
-        cancelUrl: 'https://apiyakritmedh.santharising.com/api/payments/ccavenue/cancel',
+      expect(ccaConfig.resolveCallbackUrls('apiyakritmedh.santharisingh.com')).toEqual({
+        redirectUrl: 'https://apiyakritmedh.santharisingh.com/api/payments/ccavenue/callback',
+        cancelUrl: 'https://apiyakritmedh.santharisingh.com/api/payments/ccavenue/cancel',
       });
     });
   });

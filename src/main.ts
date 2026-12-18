@@ -14,7 +14,7 @@ async function bootstrap() {
     rawBody: true,
   });
 
-  // Trust reverse proxy headers (Nginx / Cloudflare on apiyakritmedh.santharising.com)
+  // Trust reverse proxy headers (Nginx / Cloudflare on apiyakritmedh.santharisingh.com)
   app.set('trust proxy', 1);
 
   app.use(

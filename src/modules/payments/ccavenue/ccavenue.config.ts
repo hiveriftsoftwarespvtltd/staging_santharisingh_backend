@@ -15,7 +15,7 @@ const KNOWN_PUBLIC_FRONTEND_ORIGINS = [
 ];
 
 const KNOWN_PUBLIC_BACKEND_ORIGINS: Record<string, string> = {
-  'apiyakritmedh.santharising.com': 'https://apiyakritmedh.santharising.com',
+  'apiyakritmedh.santharisingh.com': 'https://apiyakritmedh.santharisingh.com',
   'api.santharisingh.com': 'https://api.santharisingh.com',
 };
 
