@@ -8,14 +8,14 @@ export const CCAVENUE_ALLOWED_HOSTS = new Set([
 ]);
 
 const KNOWN_PUBLIC_FRONTEND_ORIGINS = [
-  'https://staging.santharisingh.com',
-  'https://www.staging.santharisingh.com',
+  'https://yakritmedh.santharisingh.com',
+  'https://www.yakritmedh.santharisingh.com',
   'https://santharisingh.com',
   'https://www.santharisingh.com',
 ];
 
 const KNOWN_PUBLIC_BACKEND_ORIGINS: Record<string, string> = {
-  'apistaging.santharisingh.com': 'https://apistaging.santharisingh.com',
+  'apiyakritmedh.santharising.com': 'https://apiyakritmedh.santharising.com',
   'api.santharisingh.com': 'https://api.santharisingh.com',
 };
 

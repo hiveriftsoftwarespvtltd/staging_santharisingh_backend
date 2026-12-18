@@ -44,12 +44,11 @@ class HealthController {
     return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>${base}/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>
-  <url><loc>${base}/products/himalibuti-brahmi-capsules</loc><changefreq>daily</changefreq><priority>1.0</priority></url>
+  <url><loc>${base}/products/yakrit-medh-mukti-tablets</loc><changefreq>daily</changefreq><priority>1.0</priority></url>
   <url><loc>${base}/track-order</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
   <url><loc>${base}/policies/shipping-policy</loc><changefreq>monthly</changefreq><priority>0.4</priority></url>
   <url><loc>${base}/policies/refund-policy</loc><changefreq>monthly</changefreq><priority>0.4</priority></url>
-  <url><loc>${base}/policies/privacy-policy</loc><changefreq>monthly</changefreq><priority>0.4</priority></url>
-  <url><loc>${base}/policies/terms-of-service</loc><changefreq>monthly</changefreq><priority>0.4</priority></url>
+  <url><loc>${base}/policies/contact-information</loc><changefreq>monthly</changefreq><priority>0.4</priority></url>
 </urlset>`;
   }
 }

@@ -71,22 +71,22 @@ describe('CCAvenue Production Integration (Unit & Flow Verification)', () => {
       expect(validProd.CCAVENUE_MODE).toBe('production');
     });
 
-    it('resolves staging.santharisingh.com and apistaging.santharisingh.com origins while blocking open redirects', () => {
+    it('resolves yakritmedh.santharisingh.com and apiyakritmedh.santharising.com origins while blocking open redirects', () => {
       const cfg = makeMockConfig({
-        FRONTEND_URL: 'https://staging.santharisingh.com,http://localhost:5173',
-        BACKEND_URL: 'https://apistaging.santharisingh.com',
+        FRONTEND_URL: 'https://yakritmedh.santharisingh.com,http://localhost:5173',
+        BACKEND_URL: 'https://apiyakritmedh.santharising.com',
       });
       const ccaConfig = new CcavenueConfigService(cfg);
 
-      expect(ccaConfig.resolveFrontendBaseUrl('https://staging.santharisingh.com/checkout')).toBe(
-        'https://staging.santharisingh.com',
+      expect(ccaConfig.resolveFrontendBaseUrl('https://yakritmedh.santharisingh.com/checkout')).toBe(
+        'https://yakritmedh.santharisingh.com',
       );
       expect(ccaConfig.resolveFrontendBaseUrl('https://evil-attacker.com/checkout')).toBe(
-        'https://staging.santharisingh.com',
+        'https://yakritmedh.santharisingh.com',
       );
-      expect(ccaConfig.resolveCallbackUrls('apistaging.santharisingh.com')).toEqual({
-        redirectUrl: 'https://apistaging.santharisingh.com/api/payments/ccavenue/callback',
-        cancelUrl: 'https://apistaging.santharisingh.com/api/payments/ccavenue/cancel',
+      expect(ccaConfig.resolveCallbackUrls('apiyakritmedh.santharising.com')).toEqual({
+        redirectUrl: 'https://apiyakritmedh.santharising.com/api/payments/ccavenue/callback',
+        cancelUrl: 'https://apiyakritmedh.santharising.com/api/payments/ccavenue/cancel',
       });
     });
   });

@@ -20,7 +20,7 @@ Production NestJS + Prisma + MongoDB Atlas backend for Santhari Ayurveda single-
 
 ## Staging / Production Origins
 
-- Frontend origin allowed by default: `https://staging.santharisingh.com`, `https://santharisingh.com`, plus any comma-separated URLs in `FRONTEND_URL`.
+- Frontend origin allowed by default: `https://yakritmedh.santharisingh.com`, `https://santharisingh.com`, plus any comma-separated URLs in `FRONTEND_URL`.
 - CCAvenue callbacks:
   - `POST /api/payments/ccavenue/initiate`
   - `POST /api/payments/ccavenue/callback`

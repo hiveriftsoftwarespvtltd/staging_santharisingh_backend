@@ -14,7 +14,7 @@ async function bootstrap() {
     rawBody: true,
   });
 
-  // Trust reverse proxy headers (Nginx / Cloudflare on apistaging.santharisingh.com)
+  // Trust reverse proxy headers (Nginx / Cloudflare on apiyakritmedh.santharising.com)
   app.set('trust proxy', 1);
 
   app.use(
@@ -30,8 +30,8 @@ async function bootstrap() {
     .filter(Boolean);
 
   const builtInOrigins = [
-    'https://staging.santharisingh.com',
-    'https://www.staging.santharisingh.com',
+    'https://yakritmedh.santharisingh.com',
+    'https://www.yakritmedh.santharisingh.com',
     'https://santharisingh.com',
     'https://www.santharisingh.com',
     ...(process.env.NODE_ENV !== 'production'
