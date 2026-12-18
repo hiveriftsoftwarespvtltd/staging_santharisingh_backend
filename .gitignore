@@ -8,10 +8,11 @@ dist/
 .env.local
 .env.*.local
 
-# Local Database Artifacts & Uploads
-.pgdata/
-.pgdata.zip
-uploads/
+# Local Database Artifacts & Runtime Uploaded Media (anchored to repo root so src/modules/uploads stays tracked)
+/.pgdata/
+/.pgdata.zip
+/uploads/*
+!/uploads/.gitkeep
 
 # Logs, Coverage & OS Files
 logs/
