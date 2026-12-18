@@ -1,0 +1,21 @@
+# Dependencies & Build Output
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Environment & Local Secrets
+.env
+.env.local
+.env.*.local
+
+# Local Database Artifacts & Uploads
+.pgdata/
+.pgdata.zip
+uploads/
+
+# Logs, Coverage & OS Files
+logs/
+*.log
+coverage/
+.DS_Store
+Thumbs.db
