@@ -233,9 +233,13 @@ export class CheckoutService {
         orderNumber: createdOrder.orderNumber,
         customerName: createdOrder.customerName,
         customerEmail: createdOrder.customerEmail,
+        subtotalAmount: Number(createdOrder.subtotalAmount),
+        discountAmount: Number(createdOrder.discountAmount),
+        shippingAmount: Number(createdOrder.shippingAmount),
         totalAmount: Number(createdOrder.totalAmount),
         paymentMethod: createdOrder.paymentMethod,
         status: createdOrder.status,
+        items: createdOrder.items as any,
       });
     }
 

@@ -28,10 +28,10 @@ describe('Razorpay Magic Checkout Service (Unit & Flow)', () => {
         {
           id: 'var_60',
           productId: 'prod_1',
-          title: '60-Day Recommended Course',
-          sku: 'SA-YMM-60',
-          price: 1049,
-          compareAtPrice: 1198,
+          title: '30-Day Complete Course',
+          sku: 'SA-YMM-30',
+          price: 5499,
+          compareAtPrice: 6499,
           isActive: true,
           stockQuantity: 10,
           reservedQuantity: 0,
@@ -181,7 +181,7 @@ describe('Razorpay Magic Checkout Service (Unit & Flow)', () => {
           status: 200,
           json: async () => ({
             id: 'order_magic_001',
-            amount: 104900,
+            amount: 549900,
             status: 'paid',
             customer_details: {
               name: 'Neha Joshi',
@@ -209,8 +209,8 @@ describe('Razorpay Magic Checkout Service (Unit & Flow)', () => {
       });
 
       expect(initRes.razorpayOrderId).toBe('order_magic_001');
-      expect(capturedBody.line_items_total).toBe(104900);
-      expect(capturedBody.line_items[0].sku).toBe('SA-YMM-60');
+      expect(capturedBody.line_items_total).toBe(549900);
+      expect(capturedBody.line_items[0].sku).toBe('SA-YMM-30');
       expect(variants.get('var_60').reservedQuantity).toBe(1);
 
       const sig = crypto

@@ -733,9 +733,13 @@ export class MagicCheckoutService {
         orderNumber: updatedOrder.orderNumber,
         customerName: updatedOrder.customerName,
         customerEmail: updatedOrder.customerEmail,
+        subtotalAmount: Number(updatedOrder.subtotalAmount),
+        discountAmount: Number(updatedOrder.discountAmount),
+        shippingAmount: Number(updatedOrder.shippingAmount),
         totalAmount: Number(updatedOrder.totalAmount),
         paymentMethod: updatedOrder.paymentMethod,
         status: updatedOrder.status,
+        items: updatedOrder.items as any,
       });
 
       return {
@@ -801,9 +805,13 @@ export class MagicCheckoutService {
       orderNumber: updatedCodOrder.orderNumber,
       customerName: updatedCodOrder.customerName,
       customerEmail: updatedCodOrder.customerEmail,
+      subtotalAmount: Number(updatedCodOrder.subtotalAmount),
+      discountAmount: Number(updatedCodOrder.discountAmount),
+      shippingAmount: Number(updatedCodOrder.shippingAmount),
       totalAmount: Number(updatedCodOrder.totalAmount),
       paymentMethod: updatedCodOrder.paymentMethod,
       status: updatedCodOrder.status,
+      items: updatedCodOrder.items as any,
     });
 
     return {

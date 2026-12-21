@@ -158,52 +158,52 @@ async function main() {
 
   const embeddedContent = {
     announcementText:
-      'NABL Lab-Tested Batch YMM-2611-A4 • Free Pan-India Shipping • Cash on Delivery Available',
+      'Batch YMM-2611-A4 NABL Lab-Tested • Free Pan-India Shipping • UPI & COD Available',
     promoBannerEnabled: true,
-    promoBannerTitle: 'Safe • Batch Verified',
-    promoBannerSubtitle: 'NABL Lab-Tested Batch YMM-2611-A4 • Free Shipping & COD',
+    promoBannerTitle: 'NABL Accredited Batch COA',
+    promoBannerSubtitle: 'Batch YMM-2611-A4 • Free Pan-India Shipping & UPI Available',
     promoBannerEndsAt: new Date(Date.now() + 1000 * 60 * 60 * 72),
-    originEyebrow: 'यकृत् मेध मुक्ति • Classical Liver & Lipid Care',
+    originEyebrow: 'यकृत् मेध मुक्ति • Classical Ayurvedic Liver & Metabolic Support',
     sanskritWord: 'यकृत् मेध मुक्ति',
     botanicalSubtitle: 'Eureka Analytical Services Pvt. Ltd. • NABL TC-7842 • ISO/IEC 17025',
-    storyHeadline: 'Recommended Course Duration for Better Results',
-    storyHighlight: 'Ayurveda Works Quietly, Day By Day',
+    storyHeadline: 'Choose Your Yakrit Medh Mukti Course',
+    storyHighlight: 'Ayurveda Supports Daily Routine, One Step at a Time',
     storyPillars: [
       {
-        title: 'DAYS 1 – 15',
+        title: '10-Day Starter Course',
         subtitle:
-          'Digestive Settling: Gentle bitter herbs begin supporting bile flow, helping ease post-meal bloating and afternoon sluggishness.',
+          '1 Bottle • 20 Tablets • ₹2,199 (Reference price: ₹2,499) — Designed for adults beginning a structured 10-day herbal wellness routine (2 tablets/day).',
       },
       {
-        title: 'DAYS 16 – 60',
+        title: '20-Day Wellness Course',
         subtitle:
-          'Metabolic & Liver Balance: Consistent 60-day intake supports healthy fat metabolism, steadier morning energy, and sustained liver comfort.',
+          '1 Bottle • 40 Tablets • ₹3,999 (Reference price: ₹4,499) — Two-step daily tablet supply to stay consistent alongside balanced meals and hydration.',
       },
       {
-        title: 'DAYS 61 – 90',
+        title: '30-Day Complete Course',
         subtitle:
-          'Deep Cellular Support: Completing a full 90-day cycle helps reinforce long-term metabolic resilience alongside clean daily nutrition.',
+          '1 Bottle • 60 Tablets • ₹5,499 (Reference price: ₹6,499) — Full 30-day supply at our lowest per-day cost (₹183.30/day) for steady daily routine adherence.',
       },
     ],
     brandStoryEyebrow: 'BATCH METADATA & COA',
     brandStoryTitle: 'Lab-Verified Batch Certificate of Analysis',
     brandStoryBody:
-      'Yakrit Medh Mukti is a classical Ayurvedic tablet formulation designed for adults seeking gentle, daily support for liver wellness, healthy lipid metabolism, and digestive comfort. Prepared using standardized botanical extracts of Kutki, Bhumi Amla, Kalmegh, Punarnava, and Triphala, it works gradually with your body’s natural rhythm rather than relying on harsh stimulants.',
+      'Yakrit Medh Mukti is a classical Ayurvedic tablet formulation crafted for adults seeking gentle daily support for digestive comfort, natural metabolic balance, and everyday liver wellness. Prepared with traditional extracts of Kutki, Bhumi Amla, Kalmegh, Haritaki, and Guduchi.',
     sourcingDetails:
-      'Every batch is independently tested at an NABL & ISO/IEC 17025 accredited laboratory (Eureka Analytical Services Pvt. Ltd., Batch YMM-2611-A4, 14 Nov 2026) for heavy metals, aflatoxins/mycotoxins, and microbial safety.',
+      'Batch YMM-2611-A4 was tested at Eureka Analytical Services Pvt. Ltd. (NABL TC-7842, ISO/IEC 17025, 14 Nov 2026) for heavy metals, aflatoxins, and microbial parameters against AYUSH permissible limits.',
     deliveryCommitment: 'Dispatched within 24 hours · GMP Certified Facility',
-    panIndiaShipping: 'Free Pan-India Shipping • Cash on Delivery Available',
+    panIndiaShipping: 'Free Pan-India Shipping • UPI & COD Available',
     intlShipping: 'Tracked international dispatch available at checkout.',
     orderTrackingNote: 'Track live courier dispatch anytime on /track-order.',
-    finalCtaEyebrow: 'VERIFIED BATCH YMM-2611-A4',
+    finalCtaEyebrow: 'BATCH YMM-2611-A4 • NABL TESTED',
     finalCtaHeadline: 'Order Yakrit Medh Mukti Tablets',
     finalCtaDescription:
-      'Choose a 30, 60, or 90-Day Course backed by NABL & ISO/IEC 17025 lab testing.',
+      'Select a 10-, 20-, or 30-day course option backed by batch-level NABL & ISO/IEC 17025 contaminant testing.',
     trustBadges: [
       { label: 'NABL Lab-Tested', detail: 'TC-7842 Accredited' },
       { label: '100% Herbal Actives', detail: 'Kutki, Bhumi Amla & Kalmegh' },
-      { label: 'Zero Heavy Metals', detail: 'Lead, Arsenic, Hg & Cd Pass' },
-      { label: 'COD Available', detail: 'Free Pan-India Shipping' },
+      { label: 'Tested vs. AYUSH Limits', detail: 'Batch YMM-2611-A4 COA' },
+      { label: 'UPI & COD Available', detail: 'Free Pan-India Shipping' },
     ],
   };
 
@@ -215,8 +215,8 @@ async function main() {
       source: '/assets/santhari/image1.jpg',
       partUsed: 'Aerial Leaves',
       amountPerCapsule: 'Classical Ratio',
-      amountPerServing: '1–2 Tablets Twice Daily',
-      description: 'Protects liver cells, supports natural detox',
+      amountPerServing: 'As per approved label directions',
+      description: 'Traditionally valued in Ayurveda to support hepatic comfort and digestion',
       sortOrder: 0,
     },
     {
@@ -226,8 +226,8 @@ async function main() {
       source: '/assets/santhari/image2.jpg',
       partUsed: 'Rhizome',
       amountPerCapsule: 'Classical Ratio',
-      amountPerServing: '1–2 Tablets Twice Daily',
-      description: 'Reduces liver fat, stimulates bile flow',
+      amountPerServing: 'As per approved label directions',
+      description: 'Classical bitter root used to support bile secretion and digestive balance',
       sortOrder: 1,
     },
     {
@@ -237,8 +237,8 @@ async function main() {
       source: '/assets/santhari/image3.jpg',
       partUsed: 'Whole Plant',
       amountPerCapsule: 'Classical Ratio',
-      amountPerServing: '1–2 Tablets Twice Daily',
-      description: 'Slows fatty liver progression naturally',
+      amountPerServing: 'As per approved label directions',
+      description: 'Traditional Ayurvedic herb supportive of everyday liver wellness',
       sortOrder: 2,
     },
     {
@@ -248,8 +248,8 @@ async function main() {
       source: '/assets/santhari/image4.jpg',
       partUsed: 'Fruit Pericarp',
       amountPerCapsule: 'Classical Ratio',
-      amountPerServing: '1–2 Tablets Twice Daily',
-      description: 'Improves digestion & daily regularity',
+      amountPerServing: 'As per approved label directions',
+      description: 'Supports gentle digestive comfort and daily bowel regularity',
       sortOrder: 3,
     },
     {
@@ -259,8 +259,8 @@ async function main() {
       source: '/assets/santhari/image5.jpg',
       partUsed: 'Stem',
       amountPerCapsule: 'Classical Ratio',
-      amountPerServing: '1–2 Tablets Twice Daily',
-      description: 'Strengthens liver, calms inflammation',
+      amountPerServing: 'As per approved label directions',
+      description: 'Renowned Rasayana botanical supporting general vitality and balance',
       sortOrder: 4,
     },
   ];
@@ -270,9 +270,9 @@ async function main() {
       id: 'ben-0',
       stepNumber: '01',
       sanskritTerm: 'यकृत्',
-      title: 'Supports Natural Liver Detox',
+      title: 'Supports Everyday Liver Wellness',
       description:
-        'Bhumi Amla and Kutki help maintain healthy liver enzyme balance and assist gentle daily cleansing without depleting your energy.',
+        'Bhumi Amla and Kutki are traditionally included in classical formulations to support natural liver vitality as part of a balanced routine.',
       supportingLabel: '/assets/santhari/benefit_liver_detox.jpg',
       focalX: 0.5,
       focalY: 0.4,
@@ -282,9 +282,9 @@ async function main() {
       id: 'ben-1',
       stepNumber: '02',
       sanskritTerm: 'मेध',
-      title: 'Aids Healthy Fat Metabolism',
+      title: 'Supports Healthy Lipid & Digestive Balance',
       description:
-        'Traditionally valued for Medh (lipid) balance, helping your liver process dietary fats more efficiently and reducing post-meal heaviness.',
+        'Traditionally used for Medh and Agni balance, helping you feel lighter after meals alongside nutritious home-cooked food.',
       supportingLabel: '/assets/santhari/benefit_fat_metabolism.jpg',
       focalX: 0.5,
       focalY: 0.4,
@@ -294,9 +294,9 @@ async function main() {
       id: 'ben-2',
       stepNumber: '03',
       sanskritTerm: 'अग्नि',
-      title: 'Promotes Digestive Lightness',
+      title: 'Promotes Digestive Comfort',
       description:
-        'Kalmegh and Triphala encourage healthy bile secretion, easing occasional bloating, sluggishness, and digestive discomfort.',
+        'Kalmegh and Haritaki support gentle digestive ease and everyday comfort without relying on harsh synthetic laxatives.',
       supportingLabel: '/assets/santhari/benefit_digestive_comfort.jpg',
       focalX: 0.5,
       focalY: 0.5,
@@ -382,84 +382,84 @@ async function main() {
 
   const embeddedUsage = {
     eyebrow: 'Yakrit Medh Mukti Uses & Daily Routine',
-    headline: 'Consistent Daily Liver Care',
+    headline: 'Consistent Daily Wellness Routine',
     highlightText: 'Best Paired With Home-Style Meals',
-    dailyDosage: '1–2 Tablets — Twice daily, morning & evening',
+    dailyDosage: 'As Directed — 1 tablet twice daily (2 tablets/day) or as advised by physician',
     recommendedTime: 'After Main Meals — 15–20 minutes post breakfast & dinner',
-    waterInstruction: '250 ml Lukewarm Water — Supports gentle herbal absorption',
+    waterInstruction: '250 ml Lukewarm Water — Supports comfortable daily intake',
     steps: [
       {
-        step: 'Consistent Daily Liver Care',
+        step: 'Consistent Daily Routine',
         detail:
-          'Ideal for adults with sedentary desk routines, late dinners, or occasional heavy meals who want steady, non-habit-forming daily liver support.',
+          'Intended for adults seeking a steady herbal supplement routine alongside balanced nutrition and an active lifestyle.',
       },
       {
         step: 'Best Paired With Home-Style Meals',
         detail:
-          'Combining your daily tablets with light, fiber-rich meals and a 20-minute walk amplifies metabolic comfort over a 60–90 day course.',
+          'Pairing your 10-, 20-, or 30-day supply with light, home-cooked meals, hydration, and regular walking supports overall digestive ease.',
       },
     ],
     purityPills: [
       'NABL Lab-Tested',
       '100% Herbal Actives',
-      'Zero Heavy Metals',
-      'COD Available',
+      'Tested vs. AYUSH Limits',
+      'UPI & COD Available',
       'GMP Certified Facility',
     ],
-    closingQuote: 'Free Pan-India Shipping • Cash on Delivery & UPI Available',
+    closingQuote: 'Free Pan-India Shipping • UPI & Cash on Delivery Available',
   };
 
   const embeddedSafety = {
     suitabilityTitle: 'Safety & Usage Advisory',
     suitabilityScenarios: [
       {
-        title: 'Consistent Daily Liver Care',
+        title: 'Adult Wellness Support',
         description:
-          'Ideal for adults with sedentary desk routines, late dinners, or occasional heavy meals who want steady, non-habit-forming daily liver support.',
+          'Formulated for adults (18+) looking to complement their everyday dietary and lifestyle routine.',
       },
       {
-        title: 'Best Paired With Home-Style Meals',
+        title: 'Label & Medical Consistency',
         description:
-          'Combining your daily tablets with light, fiber-rich meals and a 20-minute walk amplifies metabolic comfort over a 60–90 day course.',
+          'Use strictly as directed on the bottle label. Individual experiences vary with diet and lifestyle.',
       },
     ],
     considerations: [
-      'Take 1–2 tablets twice daily after meals with 250 ml lukewarm water.',
-      'Recommended 60–90 day consistent course for optimal metabolic and liver support.',
+      'Confirm bottle count, tablet count, and serving size against your product label prior to use.',
+      'Not intended to diagnose, treat, cure, or prevent any disease.',
     ],
     warnings:
       'Intended for adults 18+ only. An Ayurvedic proprietary formulation, not intended to diagnose, treat, cure, or prevent any disease.',
     contraindications:
-      'If you are pregnant, nursing, or taking prescription medication for liver, thyroid, or blood sugar, consult your physician before use.',
+      'If you are pregnant, nursing, have an existing medical condition, or take prescription medication for liver, thyroid, or blood sugar, consult a qualified physician before use.',
     disclaimer:
-      'Intended for adults 18+ only. An Ayurvedic proprietary formulation, not intended to diagnose, treat, cure, or prevent any disease. If you are pregnant, nursing, or taking prescription medication for liver, thyroid, or blood sugar, consult your physician before use.',
+      'Intended for adults 18+ only. An Ayurvedic proprietary formulation, not intended to diagnose, treat, cure, or prevent any disease. Lab testing covers the stated batch contaminant & microbial parameters only. Consult your physician before use if pregnant, nursing, or on medication.',
   };
 
   const embeddedFaqs = [
     {
       id: 'faq-0',
       category: 'Formulation',
-      question: 'What are the key herbs in Yakrit Medh Mukti Tablets?',
+      question: 'What botanical ingredients are in Yakrit Medh Mukti Tablets?',
       answer:
-        'Yakrit Medh Mukti combines standardized botanical extracts of Kutki, Bhumi Amla, Kalmegh, Punarnava, and Triphala to gently support liver detox, fat metabolism, and digestion.',
+        'Yakrit Medh Mukti combines traditional Ayurvedic extracts of Kutki, Bhumi Amla, Kalmegh, Haritaki, and Guduchi crafted for daily digestive and liver wellness support.',
       sortOrder: 0,
       isPublished: true,
     },
     {
       id: 'faq-1',
       category: 'Course Duration',
-      question: 'Why is a 60–90 day course recommended?',
+      question: 'What is the difference between the 10-Day, 20-Day, and 30-Day courses?',
       answer:
-        'Classical Ayurvedic formulations work gradually with your body’s natural rhythm. While digestive comfort often begins within Days 1–15, deeper lipid and liver balance builds consistently over Days 16–90.',
+        'Each course offers a distinct supply duration with clear bottle and tablet counts: 10-Day Starter (1 Bottle · 20 Tablets · ₹2,199), 20-Day Wellness (1 Bottle · 40 Tablets · ₹3,999), and 30-Day Complete (1 Bottle · 60 Tablets · ₹5,499).',
       sortOrder: 1,
       isPublished: true,
     },
     {
       id: 'faq-2',
       category: 'Safety & Testing',
-      question: 'Is Batch YMM-2611-A4 lab-tested for heavy metals and safety?',
+      question: 'What does the NABL batch report for Batch YMM-2611-A4 cover?',
       answer:
-        'Yes. Every batch is tested at Eureka Analytical Services Pvt. Ltd. (NABL TC-7842 / ISO/IEC 17025) for Lead, Arsenic, Mercury, Cadmium, Aflatoxins, and microbial parameters.',
+        'Eureka Analytical Services Pvt. Ltd. (NABL TC-7842 / ISO/IEC 17025, dated 14 Nov 2026) tested Batch YMM-2611-A4 against AYUSH permissible limits for heavy metals (Pb, As, Hg, Cd), aflatoxins, and microbial parameters. It reflects purity testing for that batch sample rather than clinical efficacy claims.',
       sortOrder: 2,
       isPublished: true,
     },
@@ -469,24 +469,24 @@ async function main() {
     where: { slug: 'yakrit-medh-mukti-tablets' },
     update: {
       name: 'Yakrit Medh Mukti Tablets',
-      subtitle: 'यकृत् मेध मुक्ति • Classical Liver & Lipid Care',
+      subtitle: 'यकृत् मेध मुक्ति • Classical Ayurvedic Liver & Metabolic Care',
       description:
-        'Pure Ayurvedic botanical formulation crafted to support natural liver detoxification, healthy fat metabolism, and everyday digestive lightness—tested in an NABL-accredited lab for heavy metals, mycotoxins, and microbial purity.',
-      price: 1049.0,
-      compareAtPrice: 1198.0,
-      sku: 'SA-YMM-60',
+        'Classical Ayurvedic botanical formulation crafted to support everyday digestive comfort and general liver wellness—independently batch-tested at an NABL-accredited laboratory for heavy metals, mycotoxins, and microbial parameters.',
+      price: 5499.0,
+      compareAtPrice: 6499.0,
+      sku: 'SA-YMM-30',
       status: ProductStatus.ACTIVE,
       seoTitle: 'Yakrit Medh Mukti Tablets — Santhari Ayurveda',
       metaDescription:
-        'NABL lab-tested classical Ayurvedic formulation for daily liver detox, lipid metabolism & digestive lightness. Free Pan-India Shipping & COD.',
+        'Yakrit Medh Mukti Tablets by Santhari Ayurveda. Choose 10-, 20-, or 30-day courses with batch-tested NABL COA, free Pan-India shipping & UPI/COD.',
       ogImageUrl: '/assets/santhari/oooo.png',
       categoryName: 'Liver & Metabolic Care',
       categorySlug: 'liver-metabolic-care',
       highlights: [
-        'NABL Lab-Tested',
+        'NABL Lab-Tested Batch',
         '100% Herbal Actives',
-        'Zero Heavy Metals',
-        'COD Available',
+        'Tested vs. AYUSH Limits',
+        'UPI & COD Available',
       ],
       deletedAt: null,
       images: embeddedImages,
@@ -501,23 +501,23 @@ async function main() {
     create: {
       name: 'Yakrit Medh Mukti Tablets',
       slug: 'yakrit-medh-mukti-tablets',
-      subtitle: 'यकृत् मेध मुक्ति • Classical Liver & Lipid Care',
+      subtitle: 'यकृत् मेध मुक्ति • Classical Ayurvedic Liver & Metabolic Care',
       description:
-        'Pure Ayurvedic botanical formulation crafted to support natural liver detoxification, healthy fat metabolism, and everyday digestive lightness—tested in an NABL-accredited lab for heavy metals, mycotoxins, and microbial purity.',
+        'Classical Ayurvedic botanical formulation crafted to support everyday digestive comfort and general liver wellness—independently batch-tested at an NABL-accredited laboratory for heavy metals, mycotoxins, and microbial parameters.',
       highlights: [
-        'NABL Lab-Tested',
+        'NABL Lab-Tested Batch',
         '100% Herbal Actives',
-        'Zero Heavy Metals',
-        'COD Available',
+        'Tested vs. AYUSH Limits',
+        'UPI & COD Available',
       ],
-      price: 1049.0,
-      compareAtPrice: 1198.0,
+      price: 5499.0,
+      compareAtPrice: 6499.0,
       currency: 'INR',
-      sku: 'SA-YMM-60',
+      sku: 'SA-YMM-30',
       status: ProductStatus.ACTIVE,
       seoTitle: 'Yakrit Medh Mukti Tablets — Santhari Ayurveda',
       metaDescription:
-        'NABL lab-tested classical Ayurvedic formulation for daily liver detox, lipid metabolism & digestive lightness. Free Pan-India Shipping & COD.',
+        'Yakrit Medh Mukti Tablets by Santhari Ayurveda. Choose 10-, 20-, or 30-day courses with batch-tested NABL COA, free Pan-India shipping & UPI/COD.',
       ogImageUrl: '/assets/santhari/oooo.png',
       categoryName: 'Liver & Metabolic Care',
       categorySlug: 'liver-metabolic-care',
@@ -533,49 +533,58 @@ async function main() {
     },
   });
 
-  // 3 Exact Course Variants
+  // Deactivate legacy 60/90-day course SKUs so old orders stay intact while storefront renders 10/20/30-day packs only
+  await prisma.productVariant.updateMany({
+    where: {
+      productId: product.id,
+      sku: { in: ['SA-YMM-60', 'SA-YMM-90'] },
+    },
+    data: { isActive: false, isDefault: false },
+  });
+
+  // 3 Exact 10 / 20 / 30-Day Course Variants
   const courseVariants = [
     {
-      sku: 'SA-YMM-30',
-      title: '30-Day Starter Course',
-      subtitle: '1 Bottle • 60 Tablets • ₹20 / day',
+      sku: 'SA-YMM-10',
+      title: '10-Day Starter Course',
+      subtitle: '1 Bottle • 20 Tablets (20/bottle) • 10-day supply • ₹219.90 / day',
       badgeText: null,
-      price: 599.0,
-      compareAtPrice: null,
+      price: 2199.0,
+      compareAtPrice: 2499.0,
       packCount: 1,
-      capsuleCount: 60,
-      netWeightGrams: 45,
+      capsuleCount: 20,
+      netWeightGrams: 15,
       isDefault: false,
       sortOrder: 0,
       stockQuantity: 1500,
     },
     {
-      sku: 'SA-YMM-60',
-      title: '60-Day Recommended Course',
-      subtitle: '2 Bottles • 120 Tablets • Save ₹149 (₹17/day)',
-      badgeText: 'Better Results',
-      price: 1049.0,
-      compareAtPrice: 1198.0,
-      packCount: 2,
-      capsuleCount: 120,
-      netWeightGrams: 90,
-      isDefault: true,
+      sku: 'SA-YMM-20',
+      title: '20-Day Wellness Course',
+      subtitle: '1 Bottle • 40 Tablets (40/bottle) • 20-day supply • Save ₹500 (₹199.95/day)',
+      badgeText: 'Save ₹500',
+      price: 3999.0,
+      compareAtPrice: 4499.0,
+      packCount: 1,
+      capsuleCount: 40,
+      netWeightGrams: 30,
+      isDefault: false,
       sortOrder: 1,
-      stockQuantity: 2400,
+      stockQuantity: 1800,
     },
     {
-      sku: 'SA-YMM-90',
-      title: '90-Day Complete Course',
-      subtitle: '3 Bottles • 180 Tablets • Save ₹398 (₹15/day)',
-      badgeText: 'Best Value',
-      price: 1399.0,
-      compareAtPrice: 1797.0,
-      packCount: 3,
-      capsuleCount: 180,
-      netWeightGrams: 135,
-      isDefault: false,
+      sku: 'SA-YMM-30',
+      title: '30-Day Complete Course',
+      subtitle: '1 Bottle • 60 Tablets (60/bottle) • 30-day supply • Save ₹1,000 (₹183.30/day)',
+      badgeText: 'Complete Course',
+      price: 5499.0,
+      compareAtPrice: 6499.0,
+      packCount: 1,
+      capsuleCount: 60,
+      netWeightGrams: 45,
+      isDefault: true,
       sortOrder: 2,
-      stockQuantity: 1200,
+      stockQuantity: 2400,
     },
   ];
 
@@ -626,49 +635,8 @@ async function main() {
     });
   }
 
-  // Verified Customer Experiences (exact 3 testimonials)
+  // Clear illustrative demo reviews so only genuine moderated customer reviews appear
   await prisma.review.deleteMany({ where: { productId: product.id } });
-  await prisma.review.createMany({
-    data: [
-      {
-        productId: product.id,
-        userId: customerUser.id,
-        authorName: 'Rajesh Kulkarni, Pune',
-        authorEmail: 'rajesh.kulkarni@example.com',
-        rating: 5,
-        title: 'Visible reduction in post-dinner heaviness',
-        body: 'Completed my 60-day course last week. Post-dinner heaviness has reduced noticeably and I liked that the batch lab report is right on the page.',
-        images: [],
-        isVerifiedPurchase: true,
-        status: ReviewStatus.APPROVED,
-        createdAt: new Date('2026-11-20T10:00:00Z'),
-      },
-      {
-        productId: product.id,
-        authorName: 'Meera Nair, Kochi',
-        authorEmail: 'meera.nair@example.com',
-        rating: 5,
-        title: 'Very gentle on the stomach',
-        body: 'No harsh laxative effect at all. Very gentle on the stomach and easy to take with warm water after meals.',
-        images: [],
-        isVerifiedPurchase: true,
-        status: ReviewStatus.APPROVED,
-        createdAt: new Date('2026-11-25T10:00:00Z'),
-      },
-      {
-        productId: product.id,
-        authorName: 'Ankit Sharma, Jaipur',
-        authorEmail: 'ankit.sharma@example.com',
-        rating: 5,
-        title: 'Solid packaging and transparent COA',
-        body: 'Ordered the 90-day pack for my father after checking the heavy metal test results. Fast COD delivery and solid glass packaging.',
-        images: [],
-        isVerifiedPurchase: true,
-        status: ReviewStatus.APPROVED,
-        createdAt: new Date('2026-12-01T10:00:00Z'),
-      },
-    ],
-  });
 
   // Coupons
   await prisma.coupon.upsert({

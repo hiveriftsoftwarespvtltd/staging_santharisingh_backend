@@ -26,7 +26,7 @@ export class MailerService {
     return (
       this.config.get<string>('MAIL_FROM') ||
       this.config.get<string>('EMAIL_USER') ||
-      'no-reply@himalibuti.com'
+      'no-reply@santharisingh.com'
     );
   }
 
@@ -34,7 +34,7 @@ export class MailerService {
     return (
       this.config.get<string>('CONTACT_RECEIVER_EMAIL') ||
       this.config.get<string>('MAIL_FROM') ||
-      'contact@himalibuti.com'
+      'info@santharisingh.com'
     );
   }
 
@@ -45,7 +45,7 @@ export class MailerService {
     }
     try {
       const info = await this.transporter.sendMail({
-        from: `"HIMALIBUTI" <${this.fromAddress}>`,
+        from: `"Santhari Ayurveda" <${this.fromAddress}>`,
         to: opts.to,
         subject: opts.subject,
         text: opts.text,
@@ -63,21 +63,69 @@ export class MailerService {
     customerName: string;
     customerEmail: string;
     totalAmount: number;
+    subtotalAmount?: number;
+    discountAmount?: number;
+    shippingAmount?: number;
     paymentMethod: string;
     status: string;
+    items?: Array<{
+      productName: string;
+      variantTitle: string;
+      sku?: string;
+      quantity: number;
+      totalPrice: number;
+    }>;
   }) {
+    const itemsHtml =
+      order.items && order.items.length > 0
+        ? `<ul style="padding-left:18px;margin:12px 0;">${order.items
+            .map(
+              (it) =>
+                `<li><strong>${it.productName}</strong> — ${it.variantTitle}${
+                  it.sku ? ` (${it.sku})` : ''
+                } × ${it.quantity} : ₹${Number(it.totalPrice).toFixed(2)} INR</li>`,
+            )
+            .join('')}</ul>`
+        : '';
+
+    const breakdownHtml = `
+      ${
+        order.subtotalAmount !== undefined
+          ? `Subtotal: ₹${Number(order.subtotalAmount).toFixed(2)} INR<br/>`
+          : ''
+      }
+      ${
+        order.discountAmount && Number(order.discountAmount) > 0
+          ? `Discount: -₹${Number(order.discountAmount).toFixed(2)} INR<br/>`
+          : ''
+      }
+      ${
+        order.shippingAmount !== undefined
+          ? `Shipping: ${
+              Number(order.shippingAmount) === 0
+                ? 'FREE'
+                : `₹${Number(order.shippingAmount).toFixed(2)} INR`
+            }<br/>`
+          : ''
+      }
+    `;
+
     const html = `
       <div style="font-family:sans-serif;max-width:560px;margin:0 auto;color:#1d1d1d;">
-        <h2 style="font-weight:500;">Thank you, ${order.customerName}</h2>
-        <p>Your HIMALIBUTI order <strong>${order.orderNumber}</strong> is confirmed (${order.status}).</p>
-        <p><strong>Total:</strong> ₹ ${Number(order.totalAmount).toFixed(2)} INR<br/>
-        <strong>Payment Method:</strong> ${order.paymentMethod}</p>
-        <p style="font-size:13px;color:#6a6a6a;">Himali Buti Private Limited · Support: ${this.receiverAddress}</p>
+        <h2 style="font-weight:600;color:#023727;">Thank you, ${order.customerName}</h2>
+        <p>Your Santhari Ayurveda order <strong>${order.orderNumber}</strong> is confirmed (${order.status}).</p>
+        ${itemsHtml}
+        <p>
+          ${breakdownHtml}
+          <strong>Total Payable / Paid:</strong> ₹ ${Number(order.totalAmount).toFixed(2)} INR<br/>
+          <strong>Payment Method:</strong> ${order.paymentMethod}
+        </p>
+        <p style="font-size:13px;color:#6a6a6a;">Sant Hari Singh Prakritik Chikitsalaya · Support: ${this.receiverAddress}</p>
       </div>
     `;
     await this.sendMailSafe({
       to: order.customerEmail,
-      subject: `HIMALIBUTI Order Confirmed — ${order.orderNumber}`,
+      subject: `Santhari Ayurveda Order Confirmed — ${order.orderNumber}`,
       html,
     });
     await this.sendMailSafe({
@@ -111,8 +159,8 @@ export class MailerService {
   async sendNewsletterWelcome(email: string) {
     return this.sendMailSafe({
       to: email,
-      subject: 'Welcome to HIMALIBUTI — Harvest & Batch Updates',
-      html: `<p>Thank you for subscribing to HIMALIBUTI Himalayan botanical harvest updates.</p>`,
+      subject: 'Welcome to Santhari Ayurveda — Batch & Wellness Updates',
+      html: `<p>Thank you for subscribing to Santhari Ayurveda updates.</p>`,
     });
   }
 }
