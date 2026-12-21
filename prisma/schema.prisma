@@ -370,7 +370,7 @@ model Order {
   shippingAddress Json
   region          ShippingRegion  @default(PAN_INDIA)
   status          OrderStatus     @default(PENDING)
-  paymentMethod   PaymentMethod   @default(CCAVENUE)
+  paymentMethod   PaymentMethod   @default(RAZORPAY)
   subtotalAmount  Float
   discountAmount  Float           @default(0)
   shippingAmount  Float           @default(0)

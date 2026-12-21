@@ -1,6 +1,6 @@
 # Santhari Ayurveda Backend API (`staging_santharisingh_backend`)
 
-Production NestJS + Prisma + MongoDB Atlas backend for Santhari Ayurveda single-product storefront (`Yakrit Medh Mukti Tablets`), CCAvenue Non-Seamless Hosted Checkout, and Admin CMS/Transactions.
+Production NestJS + Prisma + MongoDB Atlas backend for Santhari Ayurveda single-product storefront (`Yakrit Medh Mukti Tablets`), Razorpay Magic Checkout, COD orders, and Admin CMS/Transactions.
 
 ## Setup & Deployment
 
@@ -10,7 +10,7 @@ Production NestJS + Prisma + MongoDB Atlas backend for Santhari Ayurveda single-
    npx prisma generate
    ```
 2. Configure environment variables:
-   - Copy `.env.example` or `.env.staging.example` to `.env` and fill your secrets (`MONGO_URI`, `JWT_SECRET`, `JWT_REFRESH_SECRET`, `CCAVENUE_MERCHANT_ID`, `CCAVENUE_ACCESS_CODE`, `CCAVENUE_WORKING_KEY`, etc.).
+   - Copy `.env.example` or `.env.staging.example` to `.env` and fill your secrets (`MONGO_URI`, `JWT_SECRET`, `JWT_REFRESH_SECRET`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, etc.).
    - Default port is `9008` (`PORT=9008`).
 3. Build and run:
    ```bash
@@ -21,12 +21,15 @@ Production NestJS + Prisma + MongoDB Atlas backend for Santhari Ayurveda single-
 ## Staging / Production Origins
 
 - Frontend origin allowed by default: `https://yakritmedh.santharisingh.com`, `https://santharisingh.com`, plus any comma-separated URLs in `FRONTEND_URL`.
-- CCAvenue callbacks:
-  - `POST /api/payments/ccavenue/initiate`
-  - `POST /api/payments/ccavenue/callback`
-  - `POST /api/payments/ccavenue/cancel`
+- Razorpay Magic Checkout & Payment Status APIs:
+  - `POST /api/payments/razorpay/magic/initiate`
+  - `POST /api/payments/razorpay/magic/verify`
+  - `POST /api/payments/razorpay/magic/fail`
+  - `POST /api/payments/razorpay/magic/shipping-info`
+  - `POST /api/payments/razorpay/magic/promotions`
+  - `POST /api/payments/razorpay/magic/apply-promotion`
+  - `POST /api/payments/razorpay/magic/abandoned`
   - `GET /api/payments/status/:orderId`
-  - `POST /api/admin/payments/:id/reconcile`
 
 ## Verification
 

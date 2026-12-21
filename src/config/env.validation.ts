@@ -24,12 +24,6 @@ const envSchema = z.object({
   EMAIL_PASS: z.string().optional(),
   MAIL_FROM: z.string().optional(),
   CONTACT_RECEIVER_EMAIL: z.string().optional(),
-  CCAVENUE_MERCHANT_ID: z.string().optional(),
-  CCAVENUE_ACCESS_CODE: z.string().optional(),
-  CCAVENUE_WORKING_KEY: z.string().optional(),
-  CCAVENUE_MODE: z.enum(['production', 'test']).default('production'),
-  CCAVENUE_REDIRECT_URL: z.string().optional(),
-  CCAVENUE_CANCEL_URL: z.string().optional(),
   SHIPROCKET_API_KEY: z.string().optional(),
   SHIPROCKET_SECRET_KEY: z.string().optional(),
   SHIPROCKET_EMAIL: z.string().optional(),
@@ -38,9 +32,9 @@ const envSchema = z.object({
     .string()
     .optional()
     .transform((v) => v === 'true'),
-  RAZORPAY_KEY_ID: z.string().default('rzp_test_himalibuti_demo'),
-  RAZORPAY_KEY_SECRET: z.string().default('rzp_test_secret_himalibuti_demo_key'),
-  RAZORPAY_WEBHOOK_SECRET: z.string().default('rzp_webhook_secret_himalibuti_demo'),
+  RAZORPAY_KEY_ID: z.string().optional(),
+  RAZORPAY_KEY_SECRET: z.string().optional(),
+  RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
   UPLOAD_DIR: z.string().default('./uploads'),
   MAX_UPLOAD_BYTES: z.coerce.number().int().positive().default(5242880),
 });
@@ -61,34 +55,11 @@ export function validateEnv(config: Record<string, unknown>): EnvConfig {
 
   const data = parsed.data;
   if (data.NODE_ENV === 'production') {
-    const missing: string[] = [];
-    if (!data.CCAVENUE_MERCHANT_ID) missing.push('CCAVENUE_MERCHANT_ID');
-    if (!data.CCAVENUE_ACCESS_CODE) missing.push('CCAVENUE_ACCESS_CODE');
-    if (!data.CCAVENUE_WORKING_KEY) missing.push('CCAVENUE_WORKING_KEY');
-
-    const backendBase = data.BACKEND_URL || data.BACKEND_PUBLIC_URL;
-    const redirectUrl =
-      data.CCAVENUE_REDIRECT_URL ||
-      (backendBase ? `${backendBase.replace(/\/$/, '')}/api/payments/ccavenue/callback` : '');
-    const cancelUrl =
-      data.CCAVENUE_CANCEL_URL ||
-      (backendBase ? `${backendBase.replace(/\/$/, '')}/api/payments/ccavenue/cancel` : '');
-
-    if (!redirectUrl) missing.push('CCAVENUE_REDIRECT_URL or BACKEND_URL');
-    if (!cancelUrl) missing.push('CCAVENUE_CANCEL_URL or BACKEND_URL');
-    if (missing.length > 0) {
+    const hasRazorpay = Boolean(data.RAZORPAY_KEY_ID && data.RAZORPAY_KEY_SECRET);
+    if (!hasRazorpay) {
       throw new Error(
-        `Missing required production CCAvenue environment variables: ${missing.join(', ')}`,
+        'Missing production Razorpay credentials: configure RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET.',
       );
-    }
-
-    const urlsToVerify = [redirectUrl, cancelUrl];
-    for (const url of urlsToVerify) {
-      if (!url.startsWith('https://') || url.includes('localhost') || url.includes('127.0.0.1')) {
-        throw new Error(
-          `Production CCAvenue callback URLs must use HTTPS on a public domain (invalid: ${url})`,
-        );
-      }
     }
   }
 

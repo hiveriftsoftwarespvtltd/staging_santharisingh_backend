@@ -27,28 +27,6 @@ export class PaymentsService {
     return this.config.get<boolean>('RAZORPAY_TEST_MODE') ?? false;
   }
 
-  get ccavenueMode(): 'production' | 'test' {
-    return this.config.get<'production' | 'test'>('CCAVENUE_MODE') || 'production';
-  }
-
-  private get ccavenueMerchantId(): string {
-    return this.config.get<string>('CCAVENUE_MERCHANT_ID') || '';
-  }
-
-  private get ccavenueAccessCode(): string {
-    return this.config.get<string>('CCAVENUE_ACCESS_CODE') || '';
-  }
-
-  private get ccavenueWorkingKey(): string {
-    return this.config.get<string>('CCAVENUE_WORKING_KEY') || '';
-  }
-
-  private get ccavenueGatewayUrl(): string {
-    return this.ccavenueMode === 'production'
-      ? 'https://secure.ccavenue.com/transaction/transaction.do?command=initiateTransaction'
-      : 'https://test.ccavenue.com/transaction/transaction.do?command=initiateTransaction';
-  }
-
   private get keyId(): string {
     return this.config.get<string>('RAZORPAY_KEY_ID') || 'rzp_test_himalibuti_demo';
   }
@@ -59,31 +37,6 @@ export class PaymentsService {
 
   private get webhookSecret(): string {
     return this.config.get<string>('RAZORPAY_WEBHOOK_SECRET') || 'rzp_webhook_secret_himalibuti_demo';
-  }
-
-  // Official CCAvenue AES-128-CBC encryption using MD5(workingKey) + IV 0x00..0x0f
-  encryptCcavenue(plainText: string, workingKey = this.ccavenueWorkingKey): string {
-    const key = crypto.createHash('md5').update(workingKey).digest();
-    const iv = Buffer.from([
-      0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07,
-      0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f,
-    ]);
-    const cipher = crypto.createCipheriv('aes-128-cbc', key, iv);
-    let encoded = cipher.update(plainText, 'utf8', 'hex');
-    encoded += cipher.final('hex');
-    return encoded;
-  }
-
-  decryptCcavenue(encText: string, workingKey = this.ccavenueWorkingKey): string {
-    const key = crypto.createHash('md5').update(workingKey).digest();
-    const iv = Buffer.from([
-      0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07,
-      0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f,
-    ]);
-    const decipher = crypto.createDecipheriv('aes-128-cbc', key, iv);
-    let decoded = decipher.update(encText, 'hex', 'utf8');
-    decoded += decipher.final('utf8');
-    return decoded;
   }
 
   computeRazorpaySignature(orderId: string, paymentId: string): string {
@@ -119,80 +72,7 @@ export class PaymentsService {
       throw new BadRequestException('Order is already paid.');
     }
 
-    if (order.paymentMethod === PaymentMethod.CCAVENUE) {
-      if (!this.ccavenueMerchantId || !this.ccavenueAccessCode || !this.ccavenueWorkingKey) {
-        throw new BadRequestException('CCAvenue merchant credentials are not configured.');
-      }
-
-      let payment = order.payments.find(
-        (p) => p.status === PaymentStatus.CREATED && p.provider === PaymentMethod.CCAVENUE,
-      );
-      const providerOrderId = payment?.providerOrderId || order.orderNumber;
-
-      if (!payment) {
-        payment = await this.prisma.payment.create({
-          data: {
-            orderId: order.id,
-            provider: PaymentMethod.CCAVENUE,
-            providerOrderId,
-            amount: order.totalAmount,
-            currency: order.currency,
-            status: PaymentStatus.CREATED,
-          },
-        });
-      }
-
-      const backendBase =
-        this.config.get<string>('BACKEND_PUBLIC_URL') ||
-        `http://localhost:${this.config.get<number>('PORT') || 9008}`;
-      const callbackUrl = `${backendBase.replace(/\/$/, '')}/api/payments/ccavenue/callback`;
-      const addr: any = order.shippingAddress || {};
-
-      const params = new URLSearchParams({
-        merchant_id: this.ccavenueMerchantId,
-        order_id: providerOrderId,
-        currency: order.currency || 'INR',
-        amount: Number(order.totalAmount).toFixed(2),
-        redirect_url: callbackUrl,
-        cancel_url: callbackUrl,
-        language: 'EN',
-        billing_name: order.customerName,
-        billing_address: addr.line1 || '',
-        billing_city: addr.city || '',
-        billing_state: addr.state || '',
-        billing_zip: addr.postalCode || '',
-        billing_country: addr.country || 'India',
-        billing_tel: order.customerPhone,
-        billing_email: order.customerEmail,
-        delivery_name: order.customerName,
-        delivery_address: [addr.line1, addr.line2].filter(Boolean).join(', '),
-        delivery_city: addr.city || '',
-        delivery_state: addr.state || '',
-        delivery_zip: addr.postalCode || '',
-        delivery_country: addr.country || 'India',
-        delivery_tel: order.customerPhone,
-        merchant_param1: order.orderNumber,
-        merchant_param2: order.customerEmail,
-      });
-
-      const encRequest = this.encryptCcavenue(params.toString());
-
-      return {
-        gateway: 'CCAVENUE',
-        mode: this.ccavenueMode,
-        actionUrl: this.ccavenueGatewayUrl,
-        accessCode: this.ccavenueAccessCode,
-        encRequest,
-        paymentId: payment.id,
-        orderId: order.id,
-        orderNumber: order.orderNumber,
-        providerOrderId,
-        amount: Number(order.totalAmount),
-        currency: order.currency,
-      };
-    }
-
-    // Razorpay fallback adapter
+    // Razorpay payment order
     const existing = order.payments.find(
       (p) => p.status === PaymentStatus.CREATED && p.providerOrderId,
     );
@@ -232,124 +112,6 @@ export class PaymentsService {
       currency: order.currency,
       keyId: this.keyId,
       testMode: this.isTestMode,
-    };
-  }
-
-  async handleCcavenueCallback(encResp: string) {
-    if (!encResp) {
-      throw new BadRequestException('Missing encResp from CCAvenue.');
-    }
-
-    let decrypted = '';
-    try {
-      decrypted = this.decryptCcavenue(encResp);
-    } catch {
-      throw new BadRequestException('Unable to decrypt CCAvenue response payload.');
-    }
-
-    const parsed = Object.fromEntries(new URLSearchParams(decrypted).entries());
-    const providerOrderId = parsed.order_id;
-    const trackingId = parsed.tracking_id || `ccav_${crypto.randomBytes(6).toString('hex')}`;
-    const orderStatus = parsed.order_status;
-    const paidAmount = Number(parsed.amount || 0);
-
-    if (!providerOrderId) {
-      throw new BadRequestException('Invalid CCAvenue payload: order_id missing.');
-    }
-
-    const payment = await this.prisma.payment.findFirst({
-      where: { providerOrderId },
-      include: { order: true },
-    });
-    if (!payment) {
-      throw new NotFoundException('Matching CCAvenue payment order not found.');
-    }
-
-    const frontendBase = (this.config.get<string>('FRONTEND_URL') || 'http://localhost:5173')
-      .split(',')[0]
-      .trim()
-      .replace(/\/$/, '');
-
-    if (orderStatus === 'Success') {
-      if (Math.abs(paidAmount - Number(payment.amount)) > 0.01) {
-        await this.markPaymentFailed(
-          providerOrderId,
-          `Amount mismatch: expected ${payment.amount}, received ${paidAmount}`,
-        );
-        return {
-          status: 'FAILED',
-          orderNumber: payment.order.orderNumber,
-          redirectUrl: `${frontendBase}/track-order?orderNumber=${encodeURIComponent(
-            payment.order.orderNumber,
-          )}&email=${encodeURIComponent(payment.order.customerEmail)}&payment=failed`,
-        };
-      }
-
-      if (payment.status !== PaymentStatus.CAPTURED) {
-        const updatedOrder = await this.prisma.$transaction(async (tx) => {
-          await tx.payment.update({
-            where: { id: payment.id },
-            data: {
-              providerPaymentId: trackingId,
-              providerSignature: encResp.slice(0, 64),
-              status: PaymentStatus.CAPTURED,
-              verifiedAt: new Date(),
-              rawPayload: parsed as any,
-            },
-          });
-
-          for (const item of payment.order.items) {
-            await this.inventory.commitReservedStockTx(
-              tx,
-              item.variantId,
-              item.quantity,
-              payment.orderId,
-            );
-          }
-
-          if (payment.order.couponCode) {
-            await tx.coupon.updateMany({
-              where: { code: payment.order.couponCode },
-              data: { usedCount: { increment: 1 } },
-            });
-          }
-
-          return tx.order.update({
-            where: { id: payment.orderId },
-            data: { status: OrderStatus.PAID },
-          });
-        });
-
-        void this.mailer.sendOrderConfirmation({
-          orderNumber: updatedOrder.orderNumber,
-          customerName: updatedOrder.customerName,
-          customerEmail: updatedOrder.customerEmail,
-          totalAmount: Number(updatedOrder.totalAmount),
-          paymentMethod: updatedOrder.paymentMethod,
-          status: updatedOrder.status,
-        });
-      }
-
-      return {
-        status: 'SUCCESS',
-        orderNumber: payment.order.orderNumber,
-        redirectUrl: `${frontendBase}/track-order?orderNumber=${encodeURIComponent(
-          payment.order.orderNumber,
-        )}&email=${encodeURIComponent(payment.order.customerEmail)}&payment=success`,
-      };
-    }
-
-    await this.markPaymentFailed(
-      providerOrderId,
-      parsed.failure_message || parsed.status_message || `CCAvenue ${orderStatus || 'Failed'}`,
-    );
-
-    return {
-      status: 'FAILED',
-      orderNumber: payment.order.orderNumber,
-      redirectUrl: `${frontendBase}/track-order?orderNumber=${encodeURIComponent(
-        payment.order.orderNumber,
-      )}&email=${encodeURIComponent(payment.order.customerEmail)}&payment=failed`,
     };
   }
 
@@ -593,7 +355,7 @@ export class PaymentsService {
 
     if (payment.provider !== PaymentMethod.COD && nextStatus === PaymentStatus.CAPTURED) {
       throw new BadRequestException(
-        'Online payments cannot be arbitrarily marked CAPTURED. Use CCAvenue gateway reconciliation instead.',
+        'Online payments cannot be arbitrarily marked CAPTURED. Use Razorpay Magic Checkout verification instead.',
       );
     }
 

@@ -1,13 +1,11 @@
 import { PaymentsService } from './payments.service';
 
-describe('PaymentsService (CCAvenue AES & HMAC Signature Unit)', () => {
+describe('PaymentsService (Razorpay HMAC Signature & Admin Controls)', () => {
   const mockConfig = {
     get: (key: string) => {
       if (key === 'RAZORPAY_KEY_SECRET') return 'test_secret_123456';
       if (key === 'RAZORPAY_WEBHOOK_SECRET') return 'webhook_secret_123456';
       if (key === 'RAZORPAY_TEST_MODE') return true;
-      if (key === 'CCAVENUE_WORKING_KEY') return '00112233445566778899AABBCCDDEEFF';
-      if (key === 'CCAVENUE_MODE') return 'production';
       return undefined;
     },
   } as any;
@@ -19,13 +17,6 @@ describe('PaymentsService (CCAvenue AES & HMAC Signature Unit)', () => {
     {} as any,
     { sendOrderConfirmation: jest.fn() } as any,
   );
-
-  it('encrypts and decrypts CCAvenue payload symmetrically using AES-128-CBC', () => {
-    const raw = 'merchant_id=999999&order_id=HB-1001&currency=INR&amount=490.00';
-    const enc = service.encryptCcavenue(raw);
-    expect(enc).not.toEqual(raw);
-    expect(service.decryptCcavenue(enc)).toEqual(raw);
-  });
 
   it('verifies valid Razorpay HMAC-SHA256 signature and rejects tampered signature', () => {
     const sig = service.computeRazorpaySignature('order_abc', 'pay_xyz');

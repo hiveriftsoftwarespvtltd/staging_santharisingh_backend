@@ -36,7 +36,7 @@ export class PaymentsController {
   constructor(private readonly paymentsService: PaymentsService) {}
 
   @Post('payments/create-order')
-  @ApiOperation({ summary: 'Create server-side payment order (CCAvenue or Razorpay)' })
+  @ApiOperation({ summary: 'Create server-side Razorpay payment order' })
   createOrder(@Body() dto: CreatePaymentOrderDto) {
     return this.paymentsService.createPaymentOrder(dto.orderId);
   }

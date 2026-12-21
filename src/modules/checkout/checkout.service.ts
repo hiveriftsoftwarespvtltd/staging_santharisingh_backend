@@ -60,8 +60,7 @@ export class CheckoutService {
     if (existingOrder) {
       let paymentOrder: any = null;
       if (
-        (existingOrder.paymentMethod === PaymentMethod.CCAVENUE ||
-          existingOrder.paymentMethod === PaymentMethod.RAZORPAY) &&
+        existingOrder.paymentMethod === PaymentMethod.RAZORPAY &&
         existingOrder.status === OrderStatus.AWAITING_PAYMENT
       ) {
         paymentOrder = await this.payments.createPaymentOrder(existingOrder.id);
@@ -70,6 +69,9 @@ export class CheckoutService {
     }
 
     const settings = await this.prisma.adminSettings.findUnique({ where: { id: 'default' } });
+    if (input.paymentMethod === PaymentMethod.CCAVENUE) {
+      throw new BadRequestException('CCAvenue is retired. Please use Razorpay Magic Checkout or COD.');
+    }
     if (input.paymentMethod === PaymentMethod.COD) {
       if (settings && !settings.codEnabled) {
         throw new BadRequestException('Cash on Delivery is currently disabled.');
@@ -224,10 +226,7 @@ export class CheckoutService {
     });
 
     let paymentOrder: any = null;
-    if (
-      input.paymentMethod === PaymentMethod.CCAVENUE ||
-      input.paymentMethod === PaymentMethod.RAZORPAY
-    ) {
+    if (input.paymentMethod === PaymentMethod.RAZORPAY) {
       paymentOrder = await this.payments.createPaymentOrder(createdOrder.id);
     } else if (input.paymentMethod === PaymentMethod.COD) {
       void this.mailer.sendOrderConfirmation({

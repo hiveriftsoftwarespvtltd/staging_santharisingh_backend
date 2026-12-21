@@ -5,7 +5,7 @@ import { AppModule } from '../src/app.module';
 import { GlobalHttpExceptionFilter } from '../src/common/filters/http-exception.filter';
 import { PaymentsService } from '../src/modules/payments/payments.service';
 
-describe('HIMALIBUTI Brahmi E-Commerce E2E Flow (MongoDB + CCAvenue + JWT)', () => {
+describe('Santhari Ayurveda E-Commerce E2E Flow (MongoDB + Razorpay + JWT)', () => {
   let app: INestApplication;
   let adminToken = '';
   let customerToken = '';
@@ -98,7 +98,7 @@ describe('HIMALIBUTI Brahmi E-Commerce E2E Flow (MongoDB + CCAvenue + JWT)', () 
     expect(couponRes.body.couponCode).toBe('HIMALAYA10');
   });
 
-  it('Checkout & CCAvenue Callback: Idempotency, encrypted gateway params, callback capture, and admin dashboard', async () => {
+  it('Checkout & Razorpay Verification: Idempotency, signature verification, payment capture, and admin dashboard', async () => {
     const idempotencyKey = `e2e-idem-${Date.now()}`;
 
     const checkoutRes = await request(app.getHttpServer())
@@ -117,7 +117,7 @@ describe('HIMALIBUTI Brahmi E-Commerce E2E Flow (MongoDB + CCAvenue + JWT)', () 
           country: 'India',
         },
         region: 'PAN_INDIA',
-        paymentMethod: 'CCAVENUE',
+        paymentMethod: 'RAZORPAY',
       })
       .expect(201);
 
@@ -125,9 +125,7 @@ describe('HIMALIBUTI Brahmi E-Commerce E2E Flow (MongoDB + CCAvenue + JWT)', () 
     const providerOrderId = checkoutRes.body.paymentOrder.providerOrderId;
     expect(checkoutRes.body.order.subtotalAmount).toBe(980);
     expect(checkoutRes.body.order.discountAmount).toBe(98);
-    expect(checkoutRes.body.paymentOrder.gateway).toBe('CCAVENUE');
-    expect(checkoutRes.body.paymentOrder.actionUrl).toContain('secure.ccavenue.com');
-    expect(checkoutRes.body.paymentOrder.encRequest).toBeTruthy();
+    expect(checkoutRes.body.paymentOrder.gateway).toBe('RAZORPAY');
 
     // Duplicate idempotency key returns deduplicated order
     const dupRes = await request(app.getHttpServer())
@@ -146,30 +144,37 @@ describe('HIMALIBUTI Brahmi E-Commerce E2E Flow (MongoDB + CCAvenue + JWT)', () 
           country: 'India',
         },
         region: 'PAN_INDIA',
-        paymentMethod: 'CCAVENUE',
+        paymentMethod: 'RAZORPAY',
       })
       .expect(201);
     expect(dupRes.body.deduplicated).toBe(true);
     expect(dupRes.body.order.id).toBe(orderId);
 
-    // Invalid encrypted callback rejected
+    // Invalid signature rejected
     await request(app.getHttpServer())
-      .post('/api/payments/ccavenue/callback')
-      .send({ encResp: 'tampered_hex_payload' })
+      .post('/api/payments/verify')
+      .send({
+        orderId,
+        razorpay_order_id: providerOrderId,
+        razorpay_payment_id: 'pay_e2e_invalid',
+        razorpay_signature: 'tampered_sig',
+      })
       .expect(400);
 
-    // Valid AES-128-CBC encrypted CCAvenue callback captures order & commits inventory
+    // Valid HMAC-SHA256 Razorpay signature captures order & commits inventory
     const paymentsSvc = app.get(PaymentsService);
-    const amountStr = Number(checkoutRes.body.order.totalAmount).toFixed(2);
-    const encResp = paymentsSvc.encryptCcavenue(
-      `order_id=${providerOrderId}&tracking_id=ccav_e2e_12345&order_status=Success&amount=${amountStr}&currency=INR`,
-    );
+    const payId = 'pay_e2e_12345';
+    const sig = paymentsSvc.computeRazorpaySignature(providerOrderId, payId);
 
-    const cbRes = await request(app.getHttpServer())
-      .post('/api/payments/ccavenue/callback')
-      .send({ encResp });
-    expect(cbRes.status).toBe(302);
-    expect(cbRes.headers.location).toContain('payment=success');
+    await request(app.getHttpServer())
+      .post('/api/payments/verify')
+      .send({
+        orderId,
+        razorpay_order_id: providerOrderId,
+        razorpay_payment_id: payId,
+        razorpay_signature: sig,
+      })
+      .expect(200);
 
     const orderCheck = await request(app.getHttpServer())
       .get(`/api/orders/${orderId}`)
