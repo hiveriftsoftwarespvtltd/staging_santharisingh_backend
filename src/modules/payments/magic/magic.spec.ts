@@ -111,8 +111,8 @@ describe('Razorpay Magic Checkout Service (Unit & Flow)', () => {
           freeShippingThreshold: 499,
           panIndiaShippingFee: 60,
           internationalShippingFee: 1490,
-          codEnabled: true,
-          codFee: 40,
+          codEnabled: false,
+          codFee: 0,
         })),
       },
       $transaction: async (fn: any) => fn(mockPrisma),
@@ -273,8 +273,8 @@ describe('Razorpay Magic Checkout Service (Unit & Flow)', () => {
         { id: '1', zipcode: '10001', state_code: 'NY', country: 'US' },
       ],
     });
-    expect(shipRes.addresses[0].shipping_methods[0].cod).toBe(true);
-    expect(shipRes.addresses[0].shipping_methods[0].cod_fee).toBe(4000);
+    expect(shipRes.addresses[0].shipping_methods[0].cod).toBe(false);
+    expect(shipRes.addresses[0].shipping_methods[0].cod_fee).toBe(0);
     expect(shipRes.addresses[1].shipping_methods[0].cod).toBe(false);
     expect(shipRes.addresses[1].shipping_methods[0].shipping_fee).toBe(149000);
 

@@ -81,7 +81,7 @@ async function bootstrap() {
   const swaggerConfig = new DocumentBuilder()
     .setTitle('HIMALIBUTI — Brahmi Capsules E-Commerce API')
     .setDescription(
-      'Production REST API for single-product storefront, cart, checkout, server-verified Razorpay Magic Checkout & COD payments, Shiprocket dispatch, SMTP emails, MongoDB Atlas & Admin CMS.',
+      'Production REST API for single-product storefront, cart, checkout, server-verified Razorpay Magic Checkout payments, Shiprocket dispatch, SMTP emails, MongoDB Atlas & Admin CMS.',
     )
     .setVersion('1.0.0')
     .addBearerAuth()

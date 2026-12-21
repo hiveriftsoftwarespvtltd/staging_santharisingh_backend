@@ -751,76 +751,10 @@ export class MagicCheckoutService {
       };
     }
 
-    // Magic Checkout COD flow: confirm against authoritative Razorpay order record
-    if (!remoteOrder) {
-      throw new BadRequestException('Unable to confirm Magic Checkout COD order with Razorpay.');
-    }
-
-    const codFeeInr = remoteOrder.cod_fee ? Number(remoteOrder.cod_fee) / 100 : 0;
-    const shipFeeInr = remoteOrder.shipping_fee ? Number(remoteOrder.shipping_fee) / 100 : 0;
-    const finalCodAmount = Number(
-      (
-        Math.max(0, Number(payment.order.subtotalAmount) - Number(payment.order.discountAmount || 0)) +
-        codFeeInr +
-        shipFeeInr
-      ).toFixed(2),
+    // Prepaid online payment is required across all user-facing checkouts (COD disabled)
+    throw new BadRequestException(
+      'Cash on Delivery is unavailable. Please complete online payment via UPI, Card, or NetBanking.',
     );
-
-    const updatedCodOrder = await this.prisma.$transaction(async (tx) => {
-      await tx.payment.update({
-        where: { id: payment.id },
-        data: {
-          provider: PaymentMethod.COD,
-          paymentMode: 'MAGIC_COD',
-          amount: finalCodAmount,
-          status: PaymentStatus.AUTHORIZED,
-          rawPayload: { cod_fee: codFeeInr, shipping_fee: shipFeeInr, rzp_status: remoteOrder.status },
-        },
-      });
-
-      for (const item of payment.order.items) {
-        await this.inventory.commitReservedStockTx(tx, item.variantId, item.quantity, payment.orderId);
-      }
-
-      if (payment.order.couponCode) {
-        await tx.coupon.updateMany({
-          where: { code: payment.order.couponCode },
-          data: { usedCount: { increment: 1 } },
-        });
-      }
-
-      return tx.order.update({
-        where: { id: payment.orderId },
-        data: {
-          ...syncedCustomerUpdates,
-          paymentMethod: PaymentMethod.COD,
-          shippingAmount: Number((shipFeeInr + codFeeInr).toFixed(2)),
-          totalAmount: finalCodAmount,
-          status: OrderStatus.PROCESSING,
-        },
-      });
-    });
-
-    void this.mailer.sendOrderConfirmation({
-      orderNumber: updatedCodOrder.orderNumber,
-      customerName: updatedCodOrder.customerName,
-      customerEmail: updatedCodOrder.customerEmail,
-      subtotalAmount: Number(updatedCodOrder.subtotalAmount),
-      discountAmount: Number(updatedCodOrder.discountAmount),
-      shippingAmount: Number(updatedCodOrder.shippingAmount),
-      totalAmount: Number(updatedCodOrder.totalAmount),
-      paymentMethod: updatedCodOrder.paymentMethod,
-      status: updatedCodOrder.status,
-      items: updatedCodOrder.items as any,
-    });
-
-    return {
-      verified: true,
-      mode: 'COD',
-      orderId: updatedCodOrder.id,
-      orderNumber: updatedCodOrder.orderNumber,
-      accessToken,
-    };
   }
 
   /**
@@ -868,12 +802,13 @@ export class MagicCheckoutService {
 
   /**
    * POST /api/payments/razorpay/magic/shipping-info
-   * Public Razorpay Magic Checkout Shipping Serviceability & COD API.
+   * Public Razorpay Magic Checkout Shipping Serviceability API (Prepaid online only).
    */
   async handleMagicShippingInfo(body: any) {
     const settings = await this.prisma.adminSettings.findUnique({ where: { id: 'default' } });
-    const codEnabled = settings?.codEnabled ?? true;
-    const codFeePaise = codEnabled && settings ? Math.round(Number(settings.codFee || 0) * 100) : 0;
+    // Prepaid online payment only across all user-facing checkout flows
+    const codEnabled = false;
+    const codFeePaise = 0;
     const panIndiaFeePaise = settings ? Math.round(Number(settings.panIndiaShippingFee || 0) * 100) : 0;
     const intlFeePaise = settings ? Math.round(Number(settings.internationalShippingFee || 1490) * 100) : 149000;
 

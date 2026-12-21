@@ -85,7 +85,7 @@ async function main() {
       storeName: 'Santhari Ayurveda',
       freeShippingThreshold: 0,
       panIndiaShippingFee: 0,
-      codEnabled: true,
+      codEnabled: false,
       codFee: 0,
       seoDefaults: {
         siteTitle: 'Yakrit Medh Mukti Tablets — Santhari Ayurveda',
@@ -102,7 +102,7 @@ async function main() {
       freeShippingThreshold: 0,
       panIndiaShippingFee: 0,
       internationalShippingFee: 1490,
-      codEnabled: true,
+      codEnabled: false,
       codFee: 0,
       razorpayTestMode: process.env.RAZORPAY_TEST_MODE === 'true',
       seoDefaults: {
@@ -158,7 +158,7 @@ async function main() {
 
   const embeddedContent = {
     announcementText:
-      'Batch YMM-2611-A4 NABL Lab-Tested • Free Pan-India Shipping • UPI & COD Available',
+      'Batch YMM-2611-A4 NABL Lab-Tested • Free Pan-India Shipping • UPI, Cards & NetBanking',
     promoBannerEnabled: true,
     promoBannerTitle: 'NABL Accredited Batch COA',
     promoBannerSubtitle: 'Batch YMM-2611-A4 • Free Pan-India Shipping & UPI Available',
@@ -192,7 +192,7 @@ async function main() {
     sourcingDetails:
       'Batch YMM-2611-A4 was tested at Eureka Analytical Services Pvt. Ltd. (NABL TC-7842, ISO/IEC 17025, 14 Nov 2026) for heavy metals, aflatoxins, and microbial parameters against AYUSH permissible limits.',
     deliveryCommitment: 'Dispatched within 24 hours · GMP Certified Facility',
-    panIndiaShipping: 'Free Pan-India Shipping • UPI & COD Available',
+    panIndiaShipping: 'Free Pan-India Shipping • UPI, Cards & NetBanking',
     intlShipping: 'Tracked international dispatch available at checkout.',
     orderTrackingNote: 'Track live courier dispatch anytime on /track-order.',
     finalCtaEyebrow: 'BATCH YMM-2611-A4 • NABL TESTED',
@@ -203,7 +203,7 @@ async function main() {
       { label: 'NABL Lab-Tested', detail: 'TC-7842 Accredited' },
       { label: '100% Herbal Actives', detail: 'Kutki, Bhumi Amla & Kalmegh' },
       { label: 'Tested vs. AYUSH Limits', detail: 'Batch YMM-2611-A4 COA' },
-      { label: 'UPI & COD Available', detail: 'Free Pan-India Shipping' },
+      { label: 'UPI & Cards Ready', detail: 'Free Pan-India Shipping' },
     ],
   };
 
@@ -403,10 +403,10 @@ async function main() {
       'NABL Lab-Tested',
       '100% Herbal Actives',
       'Tested vs. AYUSH Limits',
-      'UPI & COD Available',
+      'UPI & Cards Ready',
       'GMP Certified Facility',
     ],
-    closingQuote: 'Free Pan-India Shipping • UPI & Cash on Delivery Available',
+    closingQuote: 'Free Pan-India Shipping • UPI, Cards & NetBanking Accepted',
   };
 
   const embeddedSafety = {
@@ -478,7 +478,7 @@ async function main() {
       status: ProductStatus.ACTIVE,
       seoTitle: 'Yakrit Medh Mukti Tablets — Santhari Ayurveda',
       metaDescription:
-        'Yakrit Medh Mukti Tablets by Santhari Ayurveda. Choose 10-, 20-, or 30-day courses with batch-tested NABL COA, free Pan-India shipping & UPI/COD.',
+        'Yakrit Medh Mukti Tablets by Santhari Ayurveda. Choose 10-, 20-, or 30-day courses with batch-tested NABL COA, free Pan-India shipping & online UPI/Cards.',
       ogImageUrl: '/assets/santhari/oooo.png',
       categoryName: 'Liver & Metabolic Care',
       categorySlug: 'liver-metabolic-care',
@@ -486,7 +486,7 @@ async function main() {
         'NABL Lab-Tested Batch',
         '100% Herbal Actives',
         'Tested vs. AYUSH Limits',
-        'UPI & COD Available',
+        'UPI & Cards Ready',
       ],
       deletedAt: null,
       images: embeddedImages,
@@ -508,7 +508,7 @@ async function main() {
         'NABL Lab-Tested Batch',
         '100% Herbal Actives',
         'Tested vs. AYUSH Limits',
-        'UPI & COD Available',
+        'UPI & Cards Ready',
       ],
       price: 5499.0,
       compareAtPrice: 6499.0,
@@ -517,7 +517,7 @@ async function main() {
       status: ProductStatus.ACTIVE,
       seoTitle: 'Yakrit Medh Mukti Tablets — Santhari Ayurveda',
       metaDescription:
-        'Yakrit Medh Mukti Tablets by Santhari Ayurveda. Choose 10-, 20-, or 30-day courses with batch-tested NABL COA, free Pan-India shipping & UPI/COD.',
+        'Yakrit Medh Mukti Tablets by Santhari Ayurveda. Choose 10-, 20-, or 30-day courses with batch-tested NABL COA, free Pan-India shipping & online UPI/Cards.',
       ogImageUrl: '/assets/santhari/oooo.png',
       categoryName: 'Liver & Metabolic Care',
       categorySlug: 'liver-metabolic-care',

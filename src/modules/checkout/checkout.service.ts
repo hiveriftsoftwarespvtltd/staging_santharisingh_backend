@@ -70,15 +70,12 @@ export class CheckoutService {
 
     const settings = await this.prisma.adminSettings.findUnique({ where: { id: 'default' } });
     if (input.paymentMethod === PaymentMethod.CCAVENUE) {
-      throw new BadRequestException('CCAvenue is retired. Please use Razorpay Magic Checkout or COD.');
+      throw new BadRequestException('CCAvenue is retired. Please use Razorpay Magic Checkout.');
     }
     if (input.paymentMethod === PaymentMethod.COD) {
-      if (settings && !settings.codEnabled) {
-        throw new BadRequestException('Cash on Delivery is currently disabled.');
-      }
-      if (input.region === ShippingRegion.INTERNATIONAL) {
-        throw new BadRequestException('Cash on Delivery is available for Pan-India orders only.');
-      }
+      throw new BadRequestException(
+        'Cash on Delivery is unavailable. Please pay online via UPI, Cards, or NetBanking.',
+      );
     }
 
     let lineSpecs: Array<{ variantId: string; quantity: number }> = [];
@@ -141,9 +138,7 @@ export class CheckoutService {
       afterDiscount,
       input.shippingAddress?.postalCode,
     );
-    const codSurcharge =
-      input.paymentMethod === PaymentMethod.COD && settings ? Number(settings.codFee) : 0;
-    const shippingAmount = Number((shippingQuote.shippingAmount + codSurcharge).toFixed(2));
+    const shippingAmount = Number(shippingQuote.shippingAmount.toFixed(2));
     const totalAmount = Number((afterDiscount + shippingAmount).toFixed(2));
 
     const orderNumber = `HB-${Date.now().toString().slice(-6)}-${crypto
@@ -152,8 +147,7 @@ export class CheckoutService {
       .toUpperCase()}`;
 
     const createdOrder = await this.prisma.$transaction(async (tx) => {
-      const initialStatus =
-        input.paymentMethod === PaymentMethod.COD ? OrderStatus.PROCESSING : OrderStatus.AWAITING_PAYMENT;
+      const initialStatus = OrderStatus.AWAITING_PAYMENT;
 
       const order = await tx.order.create({
         data: {
@@ -192,27 +186,6 @@ export class CheckoutService {
 
       for (const item of itemsPayload) {
         await this.inventory.reserveStockTx(tx, item.variantId, item.quantity, order.id);
-        if (input.paymentMethod === PaymentMethod.COD) {
-          await this.inventory.commitReservedStockTx(tx, item.variantId, item.quantity, order.id);
-        }
-      }
-
-      if (input.paymentMethod === PaymentMethod.COD) {
-        await tx.payment.create({
-          data: {
-            orderId: order.id,
-            provider: PaymentMethod.COD,
-            amount: totalAmount,
-            currency: 'INR',
-            status: PaymentStatus.AUTHORIZED,
-          },
-        });
-        if (coupon) {
-          await tx.coupon.update({
-            where: { id: coupon.id },
-            data: { usedCount: { increment: 1 } },
-          });
-        }
       }
 
       if (cartIdToClear) {
@@ -228,19 +201,6 @@ export class CheckoutService {
     let paymentOrder: any = null;
     if (input.paymentMethod === PaymentMethod.RAZORPAY) {
       paymentOrder = await this.payments.createPaymentOrder(createdOrder.id);
-    } else if (input.paymentMethod === PaymentMethod.COD) {
-      void this.mailer.sendOrderConfirmation({
-        orderNumber: createdOrder.orderNumber,
-        customerName: createdOrder.customerName,
-        customerEmail: createdOrder.customerEmail,
-        subtotalAmount: Number(createdOrder.subtotalAmount),
-        discountAmount: Number(createdOrder.discountAmount),
-        shippingAmount: Number(createdOrder.shippingAmount),
-        totalAmount: Number(createdOrder.totalAmount),
-        paymentMethod: createdOrder.paymentMethod,
-        status: createdOrder.status,
-        items: createdOrder.items as any,
-      });
     }
 
     return {
