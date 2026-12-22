@@ -159,20 +159,56 @@ export class OrdersController {
   }
 
   @Get('orders/track')
-  @ApiOperation({ summary: 'Track an order by orderNumber and email' })
-  async trackOrder(@Query('orderNumber') orderNumber: string, @Query('email') email: string) {
-    const order = await this.prisma.order.findFirst({
-      where: {
-        orderNumber: (orderNumber || '').trim(),
-        customerEmail: (email || '').trim().toLowerCase(),
-      },
-      include: { payments: true },
-    });
-    if (!order) throw new NotFoundException('No matching order found for those details.');
-    return {
-      ...order,
-      trackingView: this.tracking.buildCustomerTrackingView(order),
-    };
+  @ApiOperation({ summary: 'Track an order by orderNumber and customer mobile number' })
+  async trackOrder(
+    @Query('orderNumber') orderNumber: string,
+    @Query('phone') phone?: string,
+    @Query('mobile') mobile?: string,
+    @Query('email') email?: string,
+  ) {
+    const cleanOrderNo = (orderNumber || '').trim().toUpperCase();
+    const rawPhone = (phone || mobile || '').trim();
+    const cleanDigits = rawPhone.replace(/\D/g, '').slice(-10);
+
+    if (!cleanOrderNo) {
+      throw new BadRequestException('Order number is required.');
+    }
+
+    if (cleanDigits.length >= 10) {
+      const order = await this.prisma.order.findFirst({
+        where: { orderNumber: cleanOrderNo },
+        include: { payments: true },
+      });
+      const orderPhoneDigits = String(order?.customerPhone || '')
+        .replace(/\D/g, '')
+        .slice(-10);
+      if (!order || orderPhoneDigits !== cleanDigits) {
+        throw new NotFoundException(
+          'No matching order found for that order number and mobile number.',
+        );
+      }
+      return {
+        ...order,
+        trackingView: this.tracking.buildCustomerTrackingView(order),
+      };
+    }
+
+    if (email && email.trim()) {
+      const order = await this.prisma.order.findFirst({
+        where: {
+          orderNumber: cleanOrderNo,
+          customerEmail: email.trim().toLowerCase(),
+        },
+        include: { payments: true },
+      });
+      if (!order) throw new NotFoundException('No matching order found for those details.');
+      return {
+        ...order,
+        trackingView: this.tracking.buildCustomerTrackingView(order),
+      };
+    }
+
+    throw new BadRequestException('Please enter a valid 10-digit mobile number.');
   }
 
   @Get('orders/:id')
