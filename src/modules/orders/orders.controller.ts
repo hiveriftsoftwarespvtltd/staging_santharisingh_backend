@@ -159,7 +159,7 @@ export class OrdersController {
 
     const updatedOrder = await this.prisma.order.update({
       where: { id },
-      data: { shipment: nextShipment },
+      data: { shipment: { set: nextShipment } },
     });
     await this.audit.log({
       adminId: user.adminId,

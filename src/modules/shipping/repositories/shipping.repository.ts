@@ -39,23 +39,21 @@ export class ShippingRepository {
     return settings;
   }
 
-  async getShippingSettings() {
-    const doc = await this.getAdminSettingsDoc();
-    const envDelhiveryEnabled = process.env.DELHIVERY_ENABLED === 'true';
-    const baseDefaults = {
-      delhiveryEnabled: envDelhiveryEnabled,
+  private buildDefaultShippingSettings(doc?: any) {
+    return {
+      delhiveryEnabled: process.env.DELHIVERY_ENABLED !== 'false',
       manualBookingEnabled: process.env.DELHIVERY_MANUAL_BOOKING !== 'false',
-      autoBookingEnabled: process.env.DELHIVERY_AUTO_BOOKING === 'true',
+      autoBookingEnabled: process.env.DELHIVERY_AUTO_BOOKING !== 'false',
       bulkBookingEnabled: process.env.DELHIVERY_BULK_BOOKING !== 'false',
       requirePaymentVerified: true,
       requirePackingCompleted: process.env.DELHIVERY_REQUIRE_PACKING_COMPLETED !== 'false',
-      autoPickupEnabled: process.env.DELHIVERY_AUTO_PICKUP === 'true',
+      autoPickupEnabled: process.env.DELHIVERY_AUTO_PICKUP !== 'false',
       trackingSyncEnabled: process.env.DELHIVERY_TRACKING_SYNC_ENABLED !== 'false',
       trackingSyncIntervalMins: Number(process.env.DELHIVERY_TRACKING_SYNC_INTERVAL_MINUTES || 15),
       customerNotifications: true,
-      ndrManagementEnabled: process.env.DELHIVERY_NDR_ENABLED === 'true',
-      reversePickupEnabled: process.env.DELHIVERY_REVERSE_PICKUP_ENABLED === 'true',
-      returnQcEnabled: process.env.DELHIVERY_RETURN_QC_ENABLED === 'true',
+      ndrManagementEnabled: process.env.DELHIVERY_NDR_ENABLED !== 'false',
+      reversePickupEnabled: process.env.DELHIVERY_REVERSE_PICKUP_ENABLED !== 'false',
+      returnQcEnabled: process.env.DELHIVERY_RETURN_QC_ENABLED !== 'false',
       returnWindowDays: 7,
       exchangeAllowed: true,
       refundPolicyNote:
@@ -69,33 +67,63 @@ export class ShippingRepository {
       flatShippingFee: 0,
       freeShippingThreshold: 0,
       weightBasedRatePer500g: 0,
-      defaultPickupWarehouseId: doc.warehouses?.[0]?.id || null,
-      defaultReturnWarehouseId: doc.warehouses?.[0]?.id || null,
+      defaultPickupWarehouseId: doc?.warehouses?.[0]?.id || null,
+      defaultReturnWarehouseId: doc?.warehouses?.[0]?.id || null,
       lastHealthCheckAt: null,
       lastHealthStatus: null,
       lastSuccessfulApiAt: null,
       lastTrackingSyncAt: null,
       lastWebhookReceivedAt: null,
+      updatedFromAdmin: false,
     };
+  }
 
+  private sanitizeShippingSettingsPayload(src: Record<string, any>) {
+    return {
+      delhiveryEnabled: Boolean(src.delhiveryEnabled),
+      manualBookingEnabled: Boolean(src.manualBookingEnabled),
+      autoBookingEnabled: Boolean(src.autoBookingEnabled),
+      bulkBookingEnabled: Boolean(src.bulkBookingEnabled),
+      requirePaymentVerified: Boolean(src.requirePaymentVerified),
+      requirePackingCompleted: Boolean(src.requirePackingCompleted),
+      autoPickupEnabled: Boolean(src.autoPickupEnabled),
+      trackingSyncEnabled: Boolean(src.trackingSyncEnabled),
+      trackingSyncIntervalMins: Number(src.trackingSyncIntervalMins || 15),
+      customerNotifications: Boolean(src.customerNotifications),
+      ndrManagementEnabled: Boolean(src.ndrManagementEnabled),
+      reversePickupEnabled: Boolean(src.reversePickupEnabled),
+      returnQcEnabled: Boolean(src.returnQcEnabled),
+      returnWindowDays: Number(src.returnWindowDays ?? 7),
+      exchangeAllowed: Boolean(src.exchangeAllowed),
+      refundPolicyNote: src.refundPolicyNote ?? null,
+      defaultShippingMode:
+        src.defaultShippingMode === CourierShippingMode.EXPRESS
+          ? CourierShippingMode.EXPRESS
+          : CourierShippingMode.SURFACE,
+      volumetricDivisor: Number(src.volumetricDivisor || 5000),
+      defaultPackageWeightGrams: Number(src.defaultPackageWeightGrams || 250),
+      defaultLengthCm: Number(src.defaultLengthCm || 12),
+      defaultWidthCm: Number(src.defaultWidthCm || 8),
+      defaultHeightCm: Number(src.defaultHeightCm || 8),
+      flatShippingFee: Number(src.flatShippingFee || 0),
+      freeShippingThreshold: Number(src.freeShippingThreshold || 0),
+      weightBasedRatePer500g: Number(src.weightBasedRatePer500g || 0),
+      defaultPickupWarehouseId: src.defaultPickupWarehouseId ?? null,
+      defaultReturnWarehouseId: src.defaultReturnWarehouseId ?? null,
+      lastHealthCheckAt: src.lastHealthCheckAt ? new Date(src.lastHealthCheckAt) : null,
+      lastHealthStatus: src.lastHealthStatus ?? null,
+      lastSuccessfulApiAt: src.lastSuccessfulApiAt ? new Date(src.lastSuccessfulApiAt) : null,
+      lastTrackingSyncAt: src.lastTrackingSyncAt ? new Date(src.lastTrackingSyncAt) : null,
+      lastWebhookReceivedAt: src.lastWebhookReceivedAt ? new Date(src.lastWebhookReceivedAt) : null,
+      updatedFromAdmin: Boolean(src.updatedFromAdmin),
+    };
+  }
+
+  async getShippingSettings() {
+    const doc = await this.getAdminSettingsDoc();
+    const baseDefaults = this.buildDefaultShippingSettings(doc);
     const saved = doc.shippingSettings as any;
     if (!saved) return baseDefaults;
-
-    // If admin has not explicitly saved shipping settings via Dashboard yet, allow .env flags (e.g. DELHIVERY_ENABLED=true) to hydrate defaults cleanly
-    if (!saved.updatedFromAdmin) {
-      return {
-        ...baseDefaults,
-        ...saved,
-        delhiveryEnabled: saved.delhiveryEnabled || envDelhiveryEnabled,
-        ndrManagementEnabled: saved.ndrManagementEnabled || process.env.DELHIVERY_NDR_ENABLED === 'true',
-        reversePickupEnabled:
-          saved.reversePickupEnabled || process.env.DELHIVERY_REVERSE_PICKUP_ENABLED === 'true',
-        returnQcEnabled: saved.returnQcEnabled || process.env.DELHIVERY_RETURN_QC_ENABLED === 'true',
-        autoBookingEnabled: saved.autoBookingEnabled || process.env.DELHIVERY_AUTO_BOOKING === 'true',
-        autoPickupEnabled: saved.autoPickupEnabled || process.env.DELHIVERY_AUTO_PICKUP === 'true',
-      };
-    }
-
     return { ...baseDefaults, ...saved };
   }
 
@@ -111,15 +139,16 @@ export class ShippingRepository {
       'ndrManagementEnabled' in patch ||
       'reversePickupEnabled' in patch;
 
-    const merged = {
+    const cleanMerged = this.sanitizeShippingSettingsPayload({
       ...current,
       ...patch,
       ...(isAdminExplicitPatch ? { updatedFromAdmin: true } : {}),
-    };
+    });
+
     const doc = await this.prisma.adminSettings.update({
       where: { id: 'default' },
       data: {
-        shippingSettings: merged as any,
+        shippingSettings: { set: cleanMerged },
         ...(patch.flatShippingFee !== undefined
           ? { panIndiaShippingFee: Number(patch.flatShippingFee) }
           : {}),
@@ -153,9 +182,40 @@ export class ShippingRepository {
   }
 
   async saveWarehouses(warehouses: any[]) {
+    const clean = (warehouses || []).map((w: any) => ({
+      id: String(w.id),
+      displayName: String(w.displayName || ''),
+      warehouseCode: String(w.warehouseCode || ''),
+      registeredName: w.registeredName ?? null,
+      address: String(w.address || ''),
+      landmark: w.landmark ?? null,
+      city: String(w.city || ''),
+      state: String(w.state || ''),
+      pincode: String(w.pincode || ''),
+      country: String(w.country || 'India'),
+      countryCode: String(w.countryCode || 'IN'),
+      timezone: String(w.timezone || 'Asia/Kolkata'),
+      contactName: w.contactName ?? null,
+      contactPhone: w.contactPhone ?? null,
+      contactEmail: w.contactEmail ?? null,
+      returnAddress: w.returnAddress ?? null,
+      returnCity: w.returnCity ?? null,
+      returnState: w.returnState ?? null,
+      returnPincode: w.returnPincode ?? null,
+      returnCountry: w.returnCountry ?? null,
+      returnPhone: w.returnPhone ?? null,
+      isDefaultPickup: Boolean(w.isDefaultPickup),
+      isDefaultReturn: Boolean(w.isDefaultReturn),
+      isActive: w.isActive !== false,
+      isVerifiedWithProvider: Boolean(w.isVerifiedWithProvider),
+      verificationNote: w.verificationNote ?? null,
+      providerPayload: w.providerPayload ?? null,
+      createdAt: w.createdAt ? new Date(w.createdAt) : new Date(),
+      updatedAt: w.updatedAt ? new Date(w.updatedAt) : new Date(),
+    }));
     const doc = await this.prisma.adminSettings.update({
       where: { id: 'default' },
-      data: { warehouses },
+      data: { warehouses: { set: clean as any } },
     });
     return doc.warehouses;
   }
@@ -168,7 +228,7 @@ export class ShippingRepository {
   async savePickups(pickupRequests: any[]) {
     const doc = await this.prisma.adminSettings.update({
       where: { id: 'default' },
-      data: { pickupRequests },
+      data: { pickupRequests: { set: pickupRequests } },
     });
     return doc.pickupRequests;
   }
@@ -289,8 +349,8 @@ export class ShippingRepository {
     return this.prisma.order.update({
       where: { id: orderId },
       data: {
-        shipments: shipments as any,
-        shipment: legacySummary as any,
+        shipments: { set: shipments as any },
+        ...(legacySummary ? { shipment: { set: legacySummary as any } } : {}),
         fulfillmentStatus: nextFulfillment,
         ...(shouldPromoteOrderToShipped ? { status: OrderStatus.SHIPPED } : {}),
         ...(shouldPromoteOrderToDelivered ? { status: OrderStatus.DELIVERED } : {}),
@@ -303,7 +363,7 @@ export class ShippingRepository {
   async saveOrderReturns(orderId: string, returnRequests: any[]) {
     return this.prisma.order.update({
       where: { id: orderId },
-      data: { returnRequests: returnRequests as any },
+      data: { returnRequests: { set: returnRequests as any } },
       include: { payments: true },
     });
   }

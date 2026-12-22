@@ -829,19 +829,19 @@ type PickupRequestData {
 }
 
 type ShippingSettingsData {
-  delhiveryEnabled          Boolean             @default(false)
+  delhiveryEnabled          Boolean             @default(true)
   manualBookingEnabled      Boolean             @default(true)
-  autoBookingEnabled        Boolean             @default(false)
+  autoBookingEnabled        Boolean             @default(true)
   bulkBookingEnabled        Boolean             @default(true)
   requirePaymentVerified    Boolean             @default(true)
   requirePackingCompleted   Boolean             @default(true)
-  autoPickupEnabled         Boolean             @default(false)
+  autoPickupEnabled         Boolean             @default(true)
   trackingSyncEnabled       Boolean             @default(true)
   trackingSyncIntervalMins  Int                 @default(15)
   customerNotifications     Boolean             @default(true)
-  ndrManagementEnabled      Boolean             @default(false)
-  reversePickupEnabled      Boolean             @default(false)
-  returnQcEnabled           Boolean             @default(false)
+  ndrManagementEnabled      Boolean             @default(true)
+  reversePickupEnabled      Boolean             @default(true)
+  returnQcEnabled           Boolean             @default(true)
   returnWindowDays          Int                 @default(7)
   exchangeAllowed           Boolean             @default(true)
   refundPolicyNote          String?
@@ -861,6 +861,7 @@ type ShippingSettingsData {
   lastSuccessfulApiAt       DateTime?
   lastTrackingSyncAt        DateTime?
   lastWebhookReceivedAt     DateTime?
+  updatedFromAdmin          Boolean             @default(false)
 }
 
 model AuditLog {
