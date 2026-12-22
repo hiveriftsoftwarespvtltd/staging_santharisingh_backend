@@ -273,10 +273,12 @@ describe('Razorpay Magic Checkout Service (Unit & Flow)', () => {
         { id: '1', zipcode: '10001', state_code: 'NY', country: 'US' },
       ],
     });
+    expect(shipRes.addresses[0].shipping_methods[0].serviceable).toBe(true);
     expect(shipRes.addresses[0].shipping_methods[0].cod).toBe(false);
     expect(shipRes.addresses[0].shipping_methods[0].cod_fee).toBe(0);
+    expect(shipRes.addresses[1].shipping_methods[0].serviceable).toBe(false);
     expect(shipRes.addresses[1].shipping_methods[0].cod).toBe(false);
-    expect(shipRes.addresses[1].shipping_methods[0].shipping_fee).toBe(149000);
+    expect(shipRes.addresses[1].shipping_methods[0].shipping_fee).toBe(0);
 
     const promoList = await service.handleMagicPromotions({ cart: { cart_amount: 104900 } });
     expect(promoList.promotions[0].code).toBe('WELCOME10');

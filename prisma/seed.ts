@@ -668,6 +668,91 @@ async function main() {
     },
   });
 
+  // Default Delhi Warehouse & Shipping Settings inside AdminSettings (MongoDB 0-extra-collection architecture)
+  const existingSettings = await prisma.adminSettings.findUnique({ where: { id: 'default' } });
+  const envPickupLoc = (process.env.DELHIVERY_PICKUP_LOCATION || '').trim();
+  const warehouseCode = envPickupLoc || 'DELHI_MAIN_WAREHOUSE';
+  const defaultWarehouseId = existingSettings?.warehouses?.[0]?.id || 'wh-delhi-main';
+
+  const needsSeedShipping =
+    !existingSettings?.shippingSettings ||
+    !existingSettings?.warehouses ||
+    existingSettings.warehouses.length === 0;
+
+  if (needsSeedShipping) {
+    await prisma.adminSettings.update({
+      where: { id: 'default' },
+      data: {
+        warehouses: existingSettings?.warehouses?.length
+          ? existingSettings.warehouses
+          : [
+              {
+                id: defaultWarehouseId,
+                displayName: 'Delhi Main Warehouse',
+                warehouseCode,
+                registeredName: envPickupLoc || null,
+                address:
+                  'Kh. No. 522-523, Subhash Mohalla, B-14/44/1, Ground Floor, Subhash Vihar, Gali Number 20, New Delhi',
+                landmark: 'Eshak Tea Stall',
+                city: 'Delhi',
+                state: 'Delhi',
+                pincode: '110053',
+                country: 'India',
+                countryCode: 'IN',
+                timezone: 'Asia/Kolkata',
+                contactName: process.env.DELHIVERY_PICKUP_CONTACT_NAME || null,
+                contactPhone: process.env.DELHIVERY_PICKUP_PHONE || null,
+                contactEmail: process.env.DELHIVERY_PICKUP_EMAIL || null,
+                returnAddress:
+                  'Kh. No. 522-523, Subhash Mohalla, B-14/44/1, Ground Floor, Subhash Vihar, Gali Number 20, New Delhi',
+                returnCity: 'Delhi',
+                returnState: 'Delhi',
+                returnPincode: '110053',
+                returnCountry: 'India',
+                returnPhone: process.env.DELHIVERY_PICKUP_PHONE || null,
+                isDefaultPickup: true,
+                isDefaultReturn: true,
+                isActive: true,
+                isVerifiedWithProvider: false,
+                verificationNote:
+                  'Pending exact registered warehouse verification & contact info confirmation in Delhivery One.',
+              },
+            ],
+        pickupRequests: existingSettings?.pickupRequests || [],
+        shippingSettings: existingSettings?.shippingSettings || {
+          delhiveryEnabled: process.env.DELHIVERY_ENABLED === 'true',
+          manualBookingEnabled: true,
+          autoBookingEnabled: false,
+          bulkBookingEnabled: true,
+          requirePaymentVerified: true,
+          requirePackingCompleted: true,
+          autoPickupEnabled: false,
+          trackingSyncEnabled: true,
+          trackingSyncIntervalMins: 15,
+          customerNotifications: true,
+          ndrManagementEnabled: false,
+          reversePickupEnabled: false,
+          returnQcEnabled: false,
+          returnWindowDays: 7,
+          exchangeAllowed: true,
+          refundPolicyNote:
+            'Prepaid refunds follow verified return receipt and quality check or pre-dispatch cancellation verification.',
+          defaultShippingMode: 'SURFACE',
+          volumetricDivisor: 5000,
+          defaultPackageWeightGrams: 250,
+          defaultLengthCm: 12,
+          defaultWidthCm: 8,
+          defaultHeightCm: 8,
+          flatShippingFee: 0,
+          freeShippingThreshold: 0,
+          weightBasedRatePer500g: 0,
+          defaultPickupWarehouseId: defaultWarehouseId,
+          defaultReturnWarehouseId: defaultWarehouseId,
+        },
+      },
+    });
+  }
+
   console.log('Santhari Ayurveda MongoDB Atlas seed completed! Admin:', adminEmail);
 }
 

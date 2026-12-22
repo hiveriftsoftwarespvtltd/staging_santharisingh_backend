@@ -102,7 +102,11 @@ export class CartService {
     }
 
     const afterDiscount = Math.max(0, subtotal - discountAmount);
-    const shippingEstimate = await this.shipping.calculateShipping(region, afterDiscount);
+    // Domestic Pan-India Prepaid only
+    const shippingEstimate = await this.shipping.calculateShipping(
+      ShippingRegion.PAN_INDIA,
+      afterDiscount,
+    );
     const total = Number((afterDiscount + shippingEstimate.shippingAmount).toFixed(2));
 
     return {

@@ -10,6 +10,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { AuthUserPayload, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { AuditService } from '../../common/services/audit.service';
 import { ShippingService } from '../shipping/shipping.service';
+import { TrackingService } from '../shipping/services/tracking.service';
 
 class UpdateOrderStatusDto {
   @IsEnum(OrderStatus) status!: OrderStatus;
@@ -29,18 +30,23 @@ export class OrdersController {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly shipping: ShippingService,
+    private readonly tracking: TrackingService,
   ) {}
 
   @Get('orders')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'List orders for authenticated customer' })
-  listMyOrders(@CurrentUser() user: AuthUserPayload) {
-    return this.prisma.order.findMany({
+  async listMyOrders(@CurrentUser() user: AuthUserPayload) {
+    const orders = await this.prisma.order.findMany({
       where: { OR: [{ userId: user.sub }, { customerEmail: user.email }] },
       include: { payments: true },
       orderBy: { createdAt: 'desc' },
     });
+    return orders.map((o) => ({
+      ...o,
+      trackingView: this.tracking.buildCustomerTrackingView(o),
+    }));
   }
 
   @Get('orders/track')
@@ -53,7 +59,10 @@ export class OrdersController {
       },
     });
     if (!order) throw new NotFoundException('No matching order found for those details.');
-    return order;
+    return {
+      ...order,
+      trackingView: this.tracking.buildCustomerTrackingView(order),
+    };
   }
 
   @Get('orders/:id')

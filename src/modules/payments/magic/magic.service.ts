@@ -4,6 +4,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
@@ -20,6 +21,8 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { CouponsService } from '../../coupons/coupons.service';
 import { InventoryService } from '../../inventory/inventory.service';
 import { ShippingService } from '../../shipping/shipping.service';
+import { ServiceabilityService } from '../../shipping/services/serviceability.service';
+import { ShippingJobsScheduler } from '../../shipping/services/jobs.scheduler';
 import { MailerService } from '../../../common/services/mailer.service';
 import { AuthUserPayload } from '../../../common/decorators/current-user.decorator';
 import { sanitizePlainText } from '../../../common/utils/sanitize.util';
@@ -40,6 +43,8 @@ export class MagicCheckoutService {
     private readonly inventory: InventoryService,
     private readonly shipping: ShippingService,
     private readonly mailer: MailerService,
+    @Optional() private readonly serviceability?: ServiceabilityService,
+    @Optional() private readonly jobsScheduler?: ShippingJobsScheduler,
   ) {}
 
   private get keyId(): string {
@@ -291,6 +296,18 @@ export class MagicCheckoutService {
     }
 
     const region = dto.region || ShippingRegion.PAN_INDIA;
+    if (region === ShippingRegion.INTERNATIONAL) {
+      throw new BadRequestException(
+        'International shipping is permanently disabled. Only Pan-India domestic prepaid delivery is available.',
+      );
+    }
+    if (dto.shippingAddress?.postalCode && this.serviceability) {
+      await this.serviceability.assertDomesticPrepaidAddress({
+        country: dto.shippingAddress.country || 'India',
+        postalCode: dto.shippingAddress.postalCode,
+        strictLiveCheck: false,
+      });
+    }
     const sessionToken = dto.sessionToken || headerSessionToken;
     let lineSpecs: Array<{ variantId: string; quantity: number }> = [];
     let cartIdToClear: string | null = null;
@@ -742,6 +759,11 @@ export class MagicCheckoutService {
         items: updatedOrder.items as any,
       });
 
+      // Trigger auto-booking job ONLY if admin explicitly enabled autoBookingEnabled
+      if (this.jobsScheduler) {
+        void this.jobsScheduler.enqueueAutoBookingIfEnabled(updatedOrder.id);
+      }
+
       return {
         verified: true,
         mode: 'PREPAID',
@@ -806,11 +828,8 @@ export class MagicCheckoutService {
    */
   async handleMagicShippingInfo(body: any) {
     const settings = await this.prisma.adminSettings.findUnique({ where: { id: 'default' } });
-    // Prepaid online payment only across all user-facing checkout flows
-    const codEnabled = false;
-    const codFeePaise = 0;
+    // Prepaid Pan-India Domestic only (COD and International permanently disabled)
     const panIndiaFeePaise = settings ? Math.round(Number(settings.panIndiaShippingFee || 0) * 100) : 0;
-    const intlFeePaise = settings ? Math.round(Number(settings.internationalShippingFee || 1490) * 100) : 149000;
 
     let orderSubtotal = 0;
     if (body?.razorpay_order_id) {
@@ -825,34 +844,53 @@ export class MagicCheckoutService {
     const isFreeEligible = orderSubtotal === 0 || orderSubtotal >= freeThreshold;
 
     const inputAddresses: any[] = Array.isArray(body?.addresses) ? body.addresses : [];
-    const addresses = inputAddresses.map((addr, idx) => {
-      const countryRaw = String(addr?.country || 'IN').toUpperCase();
-      const isIndia = countryRaw === 'IN' || countryRaw === 'IND' || countryRaw === 'INDIA';
+    const addresses = await Promise.all(
+      inputAddresses.map(async (addr, idx) => {
+        const countryRaw = String(addr?.country || 'IN').toUpperCase();
+        const isIndia = countryRaw === 'IN' || countryRaw === 'IND' || countryRaw === 'INDIA';
+        const zipcode = String(addr?.zipcode || '').trim();
+        let serviceable = isIndia && /^[1-9][0-9]{5}$/.test(zipcode);
 
-      const shippingFee = isIndia ? (isFreeEligible ? 0 : panIndiaFeePaise) : intlFeePaise;
-      const allowCod = isIndia && codEnabled;
+        if (serviceable && this.serviceability) {
+          try {
+            const check = await this.serviceability.checkPincode(zipcode);
+            if (!check.apiUnavailable) {
+              serviceable = check.prepaidServiceable && !check.embargo;
+            }
+          } catch {
+            // Do not falsely mark serviceable as broken on unexpected error unless explicit
+          }
+        }
 
-      return {
-        id: String(addr?.id ?? idx),
-        zipcode: String(addr?.zipcode || ''),
-        state_code: String(addr?.state_code || ''),
-        country: String(addr?.country || 'IN'),
-        shipping_methods: [
-          {
-            id: isIndia ? 'santhari-pan-india' : 'santhari-intl-air',
-            name: isIndia ? 'Pan-India Express Delivery (3–5 days)' : 'International Air Express (7–12 days)',
-            description:
-              shippingFee === 0
-                ? 'Free shipping from Santhari Ayurveda GMP facility'
-                : 'Tracked insured dispatch',
-            serviceable: true,
-            shipping_fee: shippingFee,
-            cod: allowCod,
-            cod_fee: allowCod ? codFeePaise : 0,
-          },
-        ],
-      };
-    });
+        const shippingFee = serviceable ? (isFreeEligible ? 0 : panIndiaFeePaise) : 0;
+
+        return {
+          id: String(addr?.id ?? idx),
+          zipcode,
+          state_code: String(addr?.state_code || ''),
+          country: String(addr?.country || 'IN'),
+          shipping_methods: [
+            {
+              id: isIndia ? 'santhari-delhivery-pan-india' : 'international-disabled',
+              name: isIndia
+                ? 'Delhivery Pan-India Express Delivery (3–5 days)'
+                : 'International Shipping Unavailable',
+              description: !isIndia
+                ? 'Currently shipping within India only'
+                : !serviceable
+                  ? 'Delivery unavailable for this pincode'
+                  : shippingFee === 0
+                    ? 'Free Pan-India Prepaid shipping from Santhari Ayurveda'
+                    : 'Tracked Pan-India Prepaid dispatch',
+              serviceable,
+              shipping_fee: shippingFee,
+              cod: false,
+              cod_fee: 0,
+            },
+          ],
+        };
+      }),
+    );
 
     return { addresses };
   }

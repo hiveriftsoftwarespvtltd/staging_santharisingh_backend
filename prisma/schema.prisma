@@ -70,6 +70,115 @@ enum ShipmentStatus {
   RETURNED
 }
 
+enum CourierShipmentStatus {
+  PENDING
+  READY_TO_SHIP
+  BOOKING_IN_PROGRESS
+  BOOKING_FAILED
+  BOOKING_UNKNOWN
+  MANIFESTED
+  PICKUP_REQUESTED
+  PICKED_UP
+  IN_TRANSIT
+  OUT_FOR_DELIVERY
+  DELIVERED
+  NDR
+  RTO_INITIATED
+  RTO_IN_TRANSIT
+  RTO_DELIVERED
+  CANCELLATION_PENDING
+  CANCELLED
+  EXCEPTION
+}
+
+enum FulfillmentStatus {
+  UNFULFILLED
+  PARTIALLY_PACKED
+  PACKED
+  PARTIALLY_SHIPPED
+  SHIPPED
+  DELIVERED
+  RETURNED
+}
+
+enum ShipmentType {
+  FORWARD
+  REVERSE
+  EXCHANGE
+}
+
+enum CourierShippingMode {
+  SURFACE
+  EXPRESS
+}
+
+enum BookingState {
+  NOT_BOOKED
+  IN_PROGRESS
+  BOOKED
+  FAILED
+  UNKNOWN
+}
+
+enum PickupScheduleStatus {
+  PENDING
+  SCHEDULED
+  FAILED
+  CANCELLED
+  COMPLETED
+}
+
+enum NdrState {
+  PENDING
+  ACTION_SUBMITTED
+  RESCHEDULED
+  RESOLVED
+  FAILED
+  RTO_REQUESTED
+}
+
+enum ReturnRequestStatus {
+  REQUESTED
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+  PICKUP_SCHEDULED
+  IN_TRANSIT
+  RECEIVED_AT_WAREHOUSE
+  QC_PASSED
+  QC_FAILED
+  REFUNDED
+  EXCHANGED
+  CLOSED
+}
+
+enum ReturnResolutionType {
+  REFUND
+  EXCHANGE
+}
+
+enum ReturnQcResult {
+  PENDING
+  PASSED
+  FAILED_DAMAGED
+  FAILED_MISSING
+}
+
+enum ShippingJobType {
+  AUTO_BOOK_SHIPMENT
+  TRACKING_SYNC_BATCH
+  PROCESS_WEBHOOK_EVENT
+  NDR_UPL_SYNC
+}
+
+enum ShippingJobStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  DEAD_LETTER
+}
+
 enum ReviewStatus {
   PENDING
   APPROVED
@@ -307,10 +416,14 @@ model ProductVariant {
   sku               String                  @unique
   price             Float
   compareAtPrice    Float?
-  packCount         Int                     @default(1)
-  capsuleCount      Int                     @default(100)
-  netWeightGrams    Int                     @default(50)
-  isDefault         Boolean                 @default(false)
+  packCount          Int                     @default(1)
+  capsuleCount       Int                     @default(100)
+  netWeightGrams     Int                     @default(50)
+  packageWeightGrams Int?
+  lengthCm           Float?
+  widthCm            Float?
+  heightCm           Float?
+  isDefault          Boolean                 @default(false)
   sortOrder         Int                     @default(0)
   isActive          Boolean                 @default(true)
   stockQuantity     Int                     @default(0)
@@ -379,13 +492,18 @@ model Order {
   couponCode      String?
   idempotencyKey  String          @unique
   notes           String?
-  items           OrderItemData[]
-  shipment        ShipmentData?
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
+  items             OrderItemData[]
+  shipment          ShipmentData?
+  fulfillmentStatus FulfillmentStatus @default(UNFULFILLED)
+  packingCompleted  Boolean           @default(false)
+  packedAt          DateTime?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
 
-  user     User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
-  payments Payment[]
+  user           User?                 @relation(fields: [userId], references: [id], onDelete: SetNull)
+  payments       Payment[]
+  shipments      CourierShipmentData[]
+  returnRequests ReturnRequestData[]
 
   @@index([customerEmail])
   @@index([status])
@@ -452,21 +570,297 @@ model NewsletterSubscriber {
 }
 
 model AdminSettings {
-  id                       String   @id @default("default") @map("_id")
-  storeName                String   @default("HIMALIBUTI")
-  supportEmail             String   @default("contact@himalibuti.com")
-  indiaOfficeAddress       String   @default("Himali Buti Private Limited, 229206, India | +91 7380983338")
-  nepalUnitAddress         String   @default("Himali Buti Private Limited, 21900, Nepal | +977 9705970577")
-  usaOfficeAddress         String   @default("HimaliButi LLC, New York, United States | +1 (725) 292-4504")
-  freeShippingThreshold    Float    @default(999)
-  panIndiaShippingFee      Float    @default(60)
-  internationalShippingFee Float    @default(1490)
-  codEnabled               Boolean  @default(true)
-  codFee                   Float    @default(40)
-  razorpayTestMode         Boolean  @default(false)
+  id                       String                @id @default("default") @map("_id")
+  storeName                String                @default("HIMALIBUTI")
+  supportEmail             String                @default("contact@himalibuti.com")
+  indiaOfficeAddress       String                @default("Himali Buti Private Limited, 229206, India | +91 7380983338")
+  nepalUnitAddress         String                @default("Himali Buti Private Limited, 21900, Nepal | +977 9705970577")
+  usaOfficeAddress         String                @default("HimaliButi LLC, New York, United States | +1 (725) 292-4504")
+  freeShippingThreshold    Float                 @default(999)
+  panIndiaShippingFee      Float                 @default(60)
+  internationalShippingFee Float                 @default(1490)
+  codEnabled               Boolean               @default(false)
+  codFee                   Float                 @default(0)
+  razorpayTestMode         Boolean               @default(false)
   seoDefaults              Json
-  createdAt                DateTime @default(now())
-  updatedAt                DateTime @updatedAt
+  shippingSettings         ShippingSettingsData?
+  warehouses               PickupWarehouseData[]
+  pickupRequests           PickupRequestData[]
+  createdAt                DateTime              @default(now())
+  updatedAt                DateTime              @updatedAt
+}
+
+type ShipmentPackageData {
+  id                    String
+  packageReference      String
+  awbNumber             String?
+  actualWeightGrams     Int
+  lengthCm              Float
+  widthCm               Float
+  heightCm              Float
+  volumetricWeightGrams Int      @default(0)
+  quantity              Int      @default(1)
+  description           String?
+  createdAt             DateTime @default(now())
+}
+
+type ShipmentItemAllocationData {
+  id          String
+  orderItemId String
+  productId   String
+  variantId   String
+  sku         String
+  title       String
+  quantity    Int
+  unitPrice   Float
+}
+
+type ShipmentTrackingEventData {
+  id            String
+  eventHash     String
+  source        String                @default("SYNC")
+  rawStatus     String
+  rawStatusCode String?
+  mappedStatus  CourierShipmentStatus
+  location      String?
+  instructions  String?
+  eventTime     DateTime
+  rawPayload    Json?
+  createdAt     DateTime              @default(now())
+}
+
+type NdrActionLogData {
+  id               String
+  actionType       String
+  payload          Json?
+  providerUplId    String?
+  providerStatus   String   @default("SUBMITTED")
+  providerResponse Json?
+  actorEmail       String?
+  remarks          String?
+  createdAt        DateTime @default(now())
+}
+
+type NdrCaseData {
+  id                String             
+  awbNumber         String
+  failureReason     String
+  rawNdrCode        String?
+  attemptCount      Int                @default(1)
+  latestAttemptAt   DateTime?
+  actionDeadlineAt  DateTime?
+  status            NdrState           @default(PENDING)
+  latestUplId       String?
+  customerConfirmed Boolean            @default(false)
+  customerNote      String?
+  adminRemarks      String?
+  actions           NdrActionLogData[]
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @default(now())
+}
+
+type RtoRecordData {
+  id                  String
+  awbNumber           String?
+  rtoReason           String?
+  status              String    @default("RTO_INITIATED")
+  initiatedAt         DateTime  @default(now())
+  receivedAtWarehouse DateTime?
+  receivedBy          String?
+  packageCondition    String?
+  qcPassed            Boolean?
+  qcNotes             String?
+  restockQty          Int       @default(0)
+  damagedQty          Int       @default(0)
+  missingQty          Int       @default(0)
+  inventoryRestoredAt DateTime?
+  rtoShippingCost     Float     @default(0)
+  refundStatus        String    @default("NONE")
+  refundedAt          DateTime?
+  updatedAt           DateTime  @default(now())
+}
+
+type ShippingCostRecordData {
+  id                    String
+  costType              String
+  customerChargedAmount Float    @default(0)
+  estimatedCost         Float    @default(0)
+  actualCost            Float?
+  additionalCharges     Float    @default(0)
+  adjustments           Float    @default(0)
+  varianceAmount        Float    @default(0)
+  billedSource          String?
+  notes                 String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @default(now())
+}
+
+type CourierShipmentData {
+  id                      String                      @default("")
+  shipmentReference       String
+  packageReference        String
+  courierProvider         String                      @default("DELHIVERY")
+  awbNumber               String?
+  paymentMode             String                      @default("Prepaid")
+  codAmount               Float                       @default(0)
+  shipmentType            ShipmentType                @default(FORWARD)
+  shippingMode            CourierShippingMode         @default(SURFACE)
+  pickupWarehouseId       String?
+  returnWarehouseId       String?
+  pickupWarehouseCode     String?
+  returnWarehouseCode     String?
+  shippingAddressSnapshot Json
+  productDetailsSnapshot  Json
+  actualWeightGrams       Int
+  lengthCm                Float
+  widthCm                 Float
+  heightCm                Float
+  volumetricWeightGrams   Int                         @default(0)
+  volumetricDivisor       Int                         @default(5000)
+  customerShippingCharged Float                       @default(0)
+  estimatedShippingCost   Float?
+  actualShippingCost      Float?
+  status                  CourierShipmentStatus       @default(PENDING)
+  rawProviderStatus       String?
+  rawProviderStatusCode   String?
+  trackingUrl             String?
+  labelUrl                String?
+  labelData               Json?
+  bookingState            BookingState                @default(NOT_BOOKED)
+  pickupRequestId         String?
+  pickupStatus            PickupScheduleStatus        @default(PENDING)
+  packingCompleted        Boolean                     @default(false)
+  reconcileRequired       Boolean                     @default(false)
+  failureReason           String?
+  providerRawResponse     Json?
+  lastTrackingSyncAt      DateTime?
+  manifestedAt            DateTime?
+  pickedUpAt              DateTime?
+  deliveredAt             DateTime?
+  cancelledAt             DateTime?
+  createdBy               String?
+  updatedBy               String?
+  createdAt               DateTime                    @default(now())
+  updatedAt               DateTime                    @default(now())
+  packages                ShipmentPackageData[]
+  itemAllocations         ShipmentItemAllocationData[]
+  trackingEvents          ShipmentTrackingEventData[]
+  ndrCases                NdrCaseData[]
+  rtoRecord               RtoRecordData?
+  shippingCosts           ShippingCostRecordData[]
+}
+
+type ReturnRequestData {
+  id                    String               @default("")
+  returnNumber          String
+  originalShipmentId    String?
+  reverseShipmentId     String?
+  exchangeShipmentId    String?
+  resolutionType        ReturnResolutionType @default(REFUND)
+  status                ReturnRequestStatus  @default(REQUESTED)
+  reason                String
+  customerComment       String?
+  evidenceImages        Json
+  requestedItems        Json
+  adminDecisionNote     String?
+  reviewedBy            String?
+  reviewedAt            DateTime?
+  receivedAtWarehouseAt DateTime?
+  qcResult              ReturnQcResult       @default(PENDING)
+  qcNotes               String?
+  qcPerformedBy         String?
+  qcPerformedAt         DateTime?
+  inventoryRestoredAt   DateTime?
+  refundAmount          Float?
+  refundStatus          String               @default("NONE")
+  refundedAt            DateTime?
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @default(now())
+}
+
+type PickupWarehouseData {
+  id                     String
+  displayName            String
+  warehouseCode          String
+  registeredName         String?
+  address                String
+  landmark               String?
+  city                   String
+  state                  String
+  pincode                String
+  country                String   @default("India")
+  countryCode            String   @default("IN")
+  timezone               String   @default("Asia/Kolkata")
+  contactName            String?
+  contactPhone           String?
+  contactEmail           String?
+  returnAddress          String?
+  returnCity             String?
+  returnState            String?
+  returnPincode          String?
+  returnCountry          String?
+  returnPhone            String?
+  isDefaultPickup        Boolean  @default(false)
+  isDefaultReturn        Boolean  @default(false)
+  isActive               Boolean  @default(true)
+  isVerifiedWithProvider Boolean  @default(false)
+  verificationNote       String?
+  providerPayload        Json?
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @default(now())
+}
+
+type PickupRequestData {
+  id                   String
+  pickupReference      String
+  providerPickupId     String?
+  warehouseId          String
+  warehouseCode        String
+  pickupDate           String
+  pickupTime           String
+  expectedPackageCount Int
+  status               PickupScheduleStatus @default(PENDING)
+  failureReason        String?
+  providerResponse     Json?
+  createdBy            String?
+  shipmentIds          String[]
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @default(now())
+}
+
+type ShippingSettingsData {
+  delhiveryEnabled          Boolean             @default(false)
+  manualBookingEnabled      Boolean             @default(true)
+  autoBookingEnabled        Boolean             @default(false)
+  bulkBookingEnabled        Boolean             @default(true)
+  requirePaymentVerified    Boolean             @default(true)
+  requirePackingCompleted   Boolean             @default(true)
+  autoPickupEnabled         Boolean             @default(false)
+  trackingSyncEnabled       Boolean             @default(true)
+  trackingSyncIntervalMins  Int                 @default(15)
+  customerNotifications     Boolean             @default(true)
+  ndrManagementEnabled      Boolean             @default(false)
+  reversePickupEnabled      Boolean             @default(false)
+  returnQcEnabled           Boolean             @default(false)
+  returnWindowDays          Int                 @default(7)
+  exchangeAllowed           Boolean             @default(true)
+  refundPolicyNote          String?
+  defaultShippingMode       CourierShippingMode @default(SURFACE)
+  volumetricDivisor         Int                 @default(5000)
+  defaultPackageWeightGrams Int                 @default(250)
+  defaultLengthCm           Float               @default(12)
+  defaultWidthCm            Float               @default(8)
+  defaultHeightCm           Float               @default(8)
+  flatShippingFee           Float               @default(0)
+  freeShippingThreshold     Float               @default(0)
+  weightBasedRatePer500g    Float               @default(0)
+  defaultPickupWarehouseId  String?
+  defaultReturnWarehouseId  String?
+  lastHealthCheckAt         DateTime?
+  lastHealthStatus          String?
+  lastSuccessfulApiAt       DateTime?
+  lastTrackingSyncAt        DateTime?
+  lastWebhookReceivedAt     DateTime?
 }
 
 model AuditLog {
@@ -482,4 +876,5 @@ model AuditLog {
 
   @@index([createdAt])
   @@index([entityType, entityId])
+  @@index([entityType, action, createdAt])
 }

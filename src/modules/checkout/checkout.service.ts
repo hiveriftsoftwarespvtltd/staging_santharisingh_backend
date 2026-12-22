@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import {
   OrderStatus,
   PaymentMethod,
@@ -11,6 +11,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { CouponsService } from '../coupons/coupons.service';
 import { InventoryService } from '../inventory/inventory.service';
 import { ShippingService } from '../shipping/shipping.service';
+import { ServiceabilityService } from '../shipping/services/serviceability.service';
 import { PaymentsService } from '../payments/payments.service';
 import { MailerService } from '../../common/services/mailer.service';
 import { sanitizePlainText } from '../../common/utils/sanitize.util';
@@ -45,6 +46,7 @@ export class CheckoutService {
     private readonly shipping: ShippingService,
     private readonly payments: PaymentsService,
     private readonly mailer: MailerService,
+    @Optional() private readonly serviceability?: ServiceabilityService,
   ) {}
 
   async createOrder(input: CheckoutInput) {
@@ -66,6 +68,21 @@ export class CheckoutService {
         paymentOrder = await this.payments.createPaymentOrder(existingOrder.id);
       }
       return { order: existingOrder, paymentOrder, deduplicated: true };
+    }
+
+    if (input.region === ShippingRegion.INTERNATIONAL) {
+      throw new BadRequestException(
+        'International shipping is permanently disabled. Only Pan-India domestic prepaid delivery is supported.',
+      );
+    }
+    if (this.serviceability) {
+      await this.serviceability.assertDomesticPrepaidAddress({
+        country: input.shippingAddress?.country,
+        postalCode: input.shippingAddress?.postalCode,
+        strictLiveCheck: false,
+      });
+    } else if (!ServiceabilityService.isIndiaCountry(input.shippingAddress?.country)) {
+      throw new BadRequestException('Only domestic India delivery addresses are supported.');
     }
 
     const settings = await this.prisma.adminSettings.findUnique({ where: { id: 'default' } });
