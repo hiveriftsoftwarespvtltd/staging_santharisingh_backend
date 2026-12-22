@@ -118,8 +118,8 @@ export class DelhiveryClient implements CourierProviderPort {
       blockers.push({
         key: 'DELHIVERY_CLIENT_NAME',
         label: 'Delhivery Client Account Name',
-        severity: 'BLOCKER',
-        message: 'Configure registered DELHIVERY_CLIENT_NAME from Delhivery One Company Details.',
+        severity: 'WARNING',
+        message: 'Optional reference: configure DELHIVERY_CLIENT_NAME from Delhivery One Company Details.',
       });
     }
 

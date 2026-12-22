@@ -41,48 +41,81 @@ export class ShippingRepository {
 
   async getShippingSettings() {
     const doc = await this.getAdminSettingsDoc();
-    return (
-      doc.shippingSettings || {
-        delhiveryEnabled: false,
-        manualBookingEnabled: true,
-        autoBookingEnabled: false,
-        bulkBookingEnabled: true,
-        requirePaymentVerified: true,
-        requirePackingCompleted: true,
-        autoPickupEnabled: false,
-        trackingSyncEnabled: true,
-        trackingSyncIntervalMins: 15,
-        customerNotifications: true,
-        ndrManagementEnabled: false,
-        reversePickupEnabled: false,
-        returnQcEnabled: false,
-        returnWindowDays: 7,
-        exchangeAllowed: true,
-        refundPolicyNote:
-          'Prepaid refunds follow verified return receipt and quality check or pre-dispatch cancellation verification.',
-        defaultShippingMode: CourierShippingMode.SURFACE,
-        volumetricDivisor: 5000,
-        defaultPackageWeightGrams: 250,
-        defaultLengthCm: 12,
-        defaultWidthCm: 8,
-        defaultHeightCm: 8,
-        flatShippingFee: 0,
-        freeShippingThreshold: 0,
-        weightBasedRatePer500g: 0,
-        defaultPickupWarehouseId: doc.warehouses?.[0]?.id || null,
-        defaultReturnWarehouseId: doc.warehouses?.[0]?.id || null,
-        lastHealthCheckAt: null,
-        lastHealthStatus: null,
-        lastSuccessfulApiAt: null,
-        lastTrackingSyncAt: null,
-        lastWebhookReceivedAt: null,
-      }
-    );
+    const envDelhiveryEnabled = process.env.DELHIVERY_ENABLED === 'true';
+    const baseDefaults = {
+      delhiveryEnabled: envDelhiveryEnabled,
+      manualBookingEnabled: process.env.DELHIVERY_MANUAL_BOOKING !== 'false',
+      autoBookingEnabled: process.env.DELHIVERY_AUTO_BOOKING === 'true',
+      bulkBookingEnabled: process.env.DELHIVERY_BULK_BOOKING !== 'false',
+      requirePaymentVerified: true,
+      requirePackingCompleted: process.env.DELHIVERY_REQUIRE_PACKING_COMPLETED !== 'false',
+      autoPickupEnabled: process.env.DELHIVERY_AUTO_PICKUP === 'true',
+      trackingSyncEnabled: process.env.DELHIVERY_TRACKING_SYNC_ENABLED !== 'false',
+      trackingSyncIntervalMins: Number(process.env.DELHIVERY_TRACKING_SYNC_INTERVAL_MINUTES || 15),
+      customerNotifications: true,
+      ndrManagementEnabled: process.env.DELHIVERY_NDR_ENABLED === 'true',
+      reversePickupEnabled: process.env.DELHIVERY_REVERSE_PICKUP_ENABLED === 'true',
+      returnQcEnabled: process.env.DELHIVERY_RETURN_QC_ENABLED === 'true',
+      returnWindowDays: 7,
+      exchangeAllowed: true,
+      refundPolicyNote:
+        'Prepaid refunds follow verified return receipt and quality check or pre-dispatch cancellation verification.',
+      defaultShippingMode: CourierShippingMode.SURFACE,
+      volumetricDivisor: 5000,
+      defaultPackageWeightGrams: 250,
+      defaultLengthCm: 12,
+      defaultWidthCm: 8,
+      defaultHeightCm: 8,
+      flatShippingFee: 0,
+      freeShippingThreshold: 0,
+      weightBasedRatePer500g: 0,
+      defaultPickupWarehouseId: doc.warehouses?.[0]?.id || null,
+      defaultReturnWarehouseId: doc.warehouses?.[0]?.id || null,
+      lastHealthCheckAt: null,
+      lastHealthStatus: null,
+      lastSuccessfulApiAt: null,
+      lastTrackingSyncAt: null,
+      lastWebhookReceivedAt: null,
+    };
+
+    const saved = doc.shippingSettings as any;
+    if (!saved) return baseDefaults;
+
+    // If admin has not explicitly saved shipping settings via Dashboard yet, allow .env flags (e.g. DELHIVERY_ENABLED=true) to hydrate defaults cleanly
+    if (!saved.updatedFromAdmin) {
+      return {
+        ...baseDefaults,
+        ...saved,
+        delhiveryEnabled: saved.delhiveryEnabled || envDelhiveryEnabled,
+        ndrManagementEnabled: saved.ndrManagementEnabled || process.env.DELHIVERY_NDR_ENABLED === 'true',
+        reversePickupEnabled:
+          saved.reversePickupEnabled || process.env.DELHIVERY_REVERSE_PICKUP_ENABLED === 'true',
+        returnQcEnabled: saved.returnQcEnabled || process.env.DELHIVERY_RETURN_QC_ENABLED === 'true',
+        autoBookingEnabled: saved.autoBookingEnabled || process.env.DELHIVERY_AUTO_BOOKING === 'true',
+        autoPickupEnabled: saved.autoPickupEnabled || process.env.DELHIVERY_AUTO_PICKUP === 'true',
+      };
+    }
+
+    return { ...baseDefaults, ...saved };
   }
 
   async updateShippingSettings(patch: Record<string, any>) {
     const current = await this.getShippingSettings();
-    const merged = { ...current, ...patch };
+    const isAdminExplicitPatch =
+      'delhiveryEnabled' in patch ||
+      'manualBookingEnabled' in patch ||
+      'autoBookingEnabled' in patch ||
+      'bulkBookingEnabled' in patch ||
+      'flatShippingFee' in patch ||
+      'freeShippingThreshold' in patch ||
+      'ndrManagementEnabled' in patch ||
+      'reversePickupEnabled' in patch;
+
+    const merged = {
+      ...current,
+      ...patch,
+      ...(isAdminExplicitPatch ? { updatedFromAdmin: true } : {}),
+    };
     const doc = await this.prisma.adminSettings.update({
       where: { id: 'default' },
       data: {
@@ -100,7 +133,23 @@ export class ShippingRepository {
 
   async listWarehouses() {
     const doc = await this.getAdminSettingsDoc();
-    return Array.isArray(doc.warehouses) ? doc.warehouses : [];
+    const list = Array.isArray(doc.warehouses) ? doc.warehouses : [];
+    const envRegistered = (process.env.DELHIVERY_PICKUP_LOCATION || '').trim();
+    const envName = (process.env.DELHIVERY_PICKUP_CONTACT_NAME || '').trim();
+    const envPhone = (process.env.DELHIVERY_PICKUP_PHONE || '').trim();
+    const envEmail = (process.env.DELHIVERY_PICKUP_EMAIL || '').trim();
+
+    return list.map((wh: any, idx: number) => {
+      if (idx !== 0 && !wh.isDefaultPickup) return wh;
+      return {
+        ...wh,
+        registeredName: wh.registeredName || envRegistered || null,
+        contactName: wh.contactName || envName || null,
+        contactPhone: wh.contactPhone || envPhone || null,
+        contactEmail: wh.contactEmail || envEmail || null,
+        returnPhone: wh.returnPhone || wh.contactPhone || envPhone || null,
+      };
+    });
   }
 
   async saveWarehouses(warehouses: any[]) {
