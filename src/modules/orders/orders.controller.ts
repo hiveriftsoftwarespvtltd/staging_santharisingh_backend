@@ -9,11 +9,20 @@ import {
   Patch,
   Post,
   Query,
+  Res,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { IsEnum, IsOptional, IsString } from 'class-validator';
-import { CourierShipmentStatus, OrderStatus, ShipmentStatus, UserRole } from '@prisma/client';
+import { IsBoolean, IsEnum, IsOptional, IsString } from 'class-validator';
+import {
+  CourierShipmentStatus,
+  FulfillmentStatus,
+  OrderStatus,
+  PaymentStatus,
+  ShipmentStatus,
+  UserRole,
+} from '@prisma/client';
+import { Response } from 'express';
 import { PrismaService } from '../../prisma/prisma.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { OptionalJwtAuthGuard } from '../../common/guards/optional-jwt-auth.guard';
@@ -24,9 +33,20 @@ import { AuditService } from '../../common/services/audit.service';
 import { InventoryService } from '../inventory/inventory.service';
 import { ShippingService } from '../shipping/shipping.service';
 import { TrackingService } from '../shipping/services/tracking.service';
+import { OrderLifecycleService } from '../shipping/services/order-lifecycle.service';
+import {
+  deriveOrderLifecycleSnapshot,
+  TERMINAL_ORDER_STATUSES,
+} from '../shipping/services/order-lifecycle.helpers';
+import { InvoiceService } from './invoice.service';
 
 class UpdateOrderStatusDto {
   @IsEnum(OrderStatus) status!: OrderStatus;
+}
+
+class CancelOrderDto {
+  @IsString() reason!: string;
+  @IsOptional() @IsBoolean() initiateRefund?: boolean;
 }
 
 class UpdateShipmentDto {
@@ -45,7 +65,82 @@ export class OrdersController {
     private readonly inventory: InventoryService,
     private readonly shipping: ShippingService,
     private readonly tracking: TrackingService,
+    private readonly lifecycle: OrderLifecycleService,
+    private readonly invoices: InvoiceService,
   ) {}
+
+  private matchesOrderFilterBucket(ord: any, bucket: string): boolean {
+    const lifecycle = deriveOrderLifecycleSnapshot(ord, ord.shipments || []);
+    const effFulfillment = lifecycle.fulfillmentStatus;
+    const effStatus = lifecycle.orderStatus;
+    const hasReturns = Array.isArray(ord.returnRequests) && ord.returnRequests.length > 0;
+
+    switch (bucket) {
+      case 'AWAITING_PAYMENT':
+        return effStatus === OrderStatus.PENDING || effStatus === OrderStatus.AWAITING_PAYMENT;
+      case 'CONFIRMED':
+        return (
+          effStatus === OrderStatus.PAID &&
+          effFulfillment === FulfillmentStatus.UNFULFILLED
+        );
+      case 'PROCESSING':
+        return (
+          effStatus === OrderStatus.PROCESSING &&
+          (effFulfillment === FulfillmentStatus.UNFULFILLED ||
+            effFulfillment === FulfillmentStatus.PROCESSING)
+        );
+      case 'READY_TO_SHIP':
+        return (
+          (effStatus === OrderStatus.PAID || effStatus === OrderStatus.PROCESSING) &&
+          (effFulfillment === FulfillmentStatus.PACKED ||
+            effFulfillment === FulfillmentStatus.SHIPMENT_BOOKED ||
+            effFulfillment === FulfillmentStatus.PICKUP_SCHEDULED)
+        );
+      case 'SHIPPED':
+        return (
+          effStatus === OrderStatus.SHIPPED ||
+          (
+            [
+              FulfillmentStatus.SHIPPED,
+              FulfillmentStatus.PARTIALLY_SHIPPED,
+              FulfillmentStatus.IN_TRANSIT,
+              FulfillmentStatus.OUT_FOR_DELIVERY,
+              FulfillmentStatus.DELIVERY_EXCEPTION,
+              FulfillmentStatus.RTO_INITIATED,
+            ] as FulfillmentStatus[]
+          ).includes(effFulfillment)
+        );
+      case 'DELIVERED':
+        return effStatus === OrderStatus.DELIVERED || effFulfillment === FulfillmentStatus.DELIVERED;
+      case 'CANCELLED':
+        return effStatus === OrderStatus.CANCELLED || effStatus === OrderStatus.REFUNDED;
+      case 'RETURNS':
+        return hasReturns || effFulfillment === FulfillmentStatus.RETURNED;
+      default:
+        return true;
+    }
+  }
+
+  private enrichOrderSummary(ord: any) {
+    const lifecycle = deriveOrderLifecycleSnapshot(ord, ord.shipments || []);
+    const capturedPayment = (ord.payments || []).find((p: any) => p.status === PaymentStatus.CAPTURED);
+    const latestPayment = (ord.payments || [])[0] || null;
+    const isTerminal = TERMINAL_ORDER_STATUSES.has(lifecycle.orderStatus);
+    return {
+      ...ord,
+      effectiveOrderStatus: lifecycle.orderStatus,
+      effectiveFulfillmentStatus: lifecycle.fulfillmentStatus,
+      activeShipment: lifecycle.activeShipment,
+      activeAwbNumber: lifecycle.activeShipment?.awbNumber || null,
+      historicalShipmentsCount: (ord.shipments || []).length,
+      cancelledShipmentsCount: (ord.shipments || []).filter(
+        (s: any) => s.status === CourierShipmentStatus.CANCELLED,
+      ).length,
+      paymentStatus: capturedPayment ? 'PAID' : latestPayment?.status || 'PENDING',
+      hasRemainingAllocatableQty: lifecycle.hasRemainingAllocatableQty,
+      isTerminalLocked: isTerminal,
+    };
+  }
 
   @Get('orders')
   @UseGuards(JwtAuthGuard)
@@ -71,6 +166,7 @@ export class OrdersController {
         orderNumber: (orderNumber || '').trim(),
         customerEmail: (email || '').trim().toLowerCase(),
       },
+      include: { payments: true },
     });
     if (!order) throw new NotFoundException('No matching order found for those details.');
     return {
@@ -86,55 +182,212 @@ export class OrdersController {
     const isObjectId = /^[a-f0-9]{24}$/i.test(id);
     const order = await this.prisma.order.findFirst({
       where: isObjectId ? { OR: [{ id }, { orderNumber: id }] } : { orderNumber: id },
-      include: { payments: true },
+      include: { payments: { orderBy: { createdAt: 'desc' } } },
     });
     if (!order) throw new NotFoundException('Order not found.');
-    return order;
+    return {
+      ...this.enrichOrderSummary(order),
+      trackingView: this.tracking.buildCustomerTrackingView(order),
+    };
+  }
+
+  @Get('orders/:id/invoice')
+  @UseGuards(OptionalJwtAuthGuard)
+  @ApiOperation({ summary: 'Get customer/order invoice metadata (ownership or order token protected)' })
+  async getCustomerInvoice(
+    @Param('id') id: string,
+    @Query('token') token: string | undefined,
+    @CurrentUser() user?: AuthUserPayload,
+  ) {
+    const { order, invoice } = await this.invoices.getOrGenerateInvoice(id);
+    this.invoices.verifyOrderAccess(order, token, user);
+    return invoice;
+  }
+
+  @Get('orders/:id/invoice/pdf')
+  @UseGuards(OptionalJwtAuthGuard)
+  @ApiOperation({ summary: 'Download A4 Tax/Retail Invoice PDF (ownership or token protected)' })
+  async downloadCustomerInvoicePdf(
+    @Param('id') id: string,
+    @Query('token') token: string | undefined,
+    @CurrentUser() user: AuthUserPayload | undefined,
+    @Res() res: Response,
+  ) {
+    const { order } = await this.invoices.getOrGenerateInvoice(id);
+    this.invoices.verifyOrderAccess(order, token, user);
+    const { filename, buffer } = await this.invoices.generateInvoicePdfBuffer(order.id);
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Content-Length': buffer.length,
+    });
+    res.send(buffer);
   }
 
   @Get('admin/orders')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'List all store orders (Admin)' })
-  listAdminOrders() {
-    return this.prisma.order.findMany({
-      include: { payments: true },
+  @ApiOperation({ summary: 'List store orders (Admin)' })
+  async listAdminOrders() {
+    const orders = await this.prisma.order.findMany({
+      include: { payments: { orderBy: { createdAt: 'desc' } } },
       orderBy: { createdAt: 'desc' },
     });
+    return orders.map((o) => this.enrichOrderSummary(o));
+  }
+
+  @Get('admin/orders/summary')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Server-side paginated Orders table with horizontal tab counts and date filters' })
+  async listAdminOrdersPaginated(
+    @Query('tab') tab?: string,
+    @Query('search') search?: string,
+    @Query('fromDate') fromDate?: string,
+    @Query('toDate') toDate?: string,
+    @Query('page') page = '1',
+    @Query('limit') limit = '20',
+  ) {
+    const allOrders = await this.prisma.order.findMany({
+      include: { payments: { orderBy: { createdAt: 'desc' } } },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const enriched = allOrders.map((o) => this.enrichOrderSummary(o));
+    const buckets = [
+      'AWAITING_PAYMENT',
+      'CONFIRMED',
+      'PROCESSING',
+      'READY_TO_SHIP',
+      'SHIPPED',
+      'DELIVERED',
+      'CANCELLED',
+      'RETURNS',
+    ];
+    const counts: Record<string, number> = { ALL: enriched.length };
+    for (const b of buckets) counts[b] = 0;
+    for (const ord of enriched) {
+      for (const b of buckets) {
+        if (this.matchesOrderFilterBucket(ord, b)) counts[b]++;
+      }
+    }
+
+    let filtered = enriched;
+    if (tab && tab !== 'ALL') {
+      filtered = filtered.filter((ord) => this.matchesOrderFilterBucket(ord, tab));
+    }
+    if (fromDate) {
+      const fromMs = new Date(`${fromDate}T00:00:00.000Z`).getTime();
+      if (!Number.isNaN(fromMs)) {
+        filtered = filtered.filter((ord) => new Date(ord.createdAt).getTime() >= fromMs);
+      }
+    }
+    if (toDate) {
+      const toMs = new Date(`${toDate}T23:59:59.999Z`).getTime();
+      if (!Number.isNaN(toMs)) {
+        filtered = filtered.filter((ord) => new Date(ord.createdAt).getTime() <= toMs);
+      }
+    }
+    if (search?.trim()) {
+      const q = search.trim().toLowerCase();
+      filtered = filtered.filter((ord) =>
+        `${ord.orderNumber} ${ord.customerName} ${ord.customerEmail} ${ord.customerPhone || ''} ${
+          ord.activeAwbNumber || ''
+        }`
+          .toLowerCase()
+          .includes(q),
+      );
+    }
+
+    const pageNum = Math.max(1, Number(page || 1));
+    const limitNum = Math.min(100, Math.max(1, Number(limit || 20)));
+    const start = (pageNum - 1) * limitNum;
+
+    return {
+      total: filtered.length,
+      page: pageNum,
+      limit: limitNum,
+      counts,
+      items: filtered.slice(start, start + limitNum),
+    };
+  }
+
+  @Post('admin/orders/:id/start-processing')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Transition verified paid order to Processing' })
+  startProcessing(@Param('id') id: string, @CurrentUser() user: AuthUserPayload) {
+    return this.lifecycle.startProcessing(id, user);
+  }
+
+  @Post('admin/orders/:id/pack')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Mark paid/processing order as Packed (Ready to Ship)' })
+  packOrder(@Param('id') id: string, @CurrentUser() user: AuthUserPayload) {
+    return this.lifecycle.markPacked(id, user);
+  }
+
+  @Post('admin/orders/:id/cancel')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Cancel complete order after checking & cancelling active courier shipments' })
+  cancelOrder(
+    @Param('id') id: string,
+    @Body() dto: CancelOrderDto,
+    @CurrentUser() user: AuthUserPayload,
+  ) {
+    return this.lifecycle.cancelOrder(id, dto, user);
+  }
+
+  @Get('admin/orders/:id/invoice')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Get or generate immutable order invoice snapshot (Admin)' })
+  async getAdminInvoice(@Param('id') id: string) {
+    const { invoice } = await this.invoices.getOrGenerateInvoice(id);
+    return invoice;
+  }
+
+  @Get('admin/orders/:id/invoice/pdf')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Download A4 Tax/Retail Invoice PDF (Admin)' })
+  async downloadAdminInvoicePdf(@Param('id') id: string, @Res() res: Response) {
+    const { filename, buffer } = await this.invoices.generateInvoicePdfBuffer(id);
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Content-Length': buffer.length,
+    });
+    res.send(buffer);
   }
 
   @Patch('admin/orders/:id/status')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Update order status (Admin)' })
-  async updateStatus(
+  @ApiOperation({ summary: 'Restricted legacy order status endpoint (blocks terminal overrides and unvalidated transitions)' })
+  updateStatus(
     @Param('id') id: string,
     @Body() dto: UpdateOrderStatusDto,
     @CurrentUser() user: AuthUserPayload,
   ) {
-    const updated = await this.prisma.order.update({
-      where: { id },
-      data: { status: dto.status },
-      include: { payments: true },
-    });
-    await this.audit.log({
-      adminId: user.adminId,
-      actorEmail: user.email,
-      action: 'UPDATE_ORDER_STATUS',
-      entityType: 'Order',
-      entityId: id,
-      details: { status: dto.status },
-    });
-    return updated;
+    return this.lifecycle.handleRestrictedLegacyStatusUpdate(id, dto.status, user);
   }
 
   @Patch('admin/orders/:id/shipment')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Update shipment tracking details (Admin)' })
+  @ApiOperation({ summary: 'Update manual fallback shipment tracking (blocked when Delhivery shipment active or order terminal)' })
   async updateShipment(
     @Param('id') id: string,
     @Body() dto: UpdateShipmentDto,
@@ -142,6 +395,24 @@ export class OrdersController {
   ) {
     const order = await this.prisma.order.findUnique({ where: { id } });
     if (!order) throw new NotFoundException('Order not found.');
+
+    if (TERMINAL_ORDER_STATUSES.has(order.status)) {
+      throw new BadRequestException(
+        `Order ${order.orderNumber} is locked in terminal status ${order.status}. Manual shipment edits are disabled.`,
+      );
+    }
+
+    const hasActiveCourier = (order.shipments || []).some(
+      (s: any) =>
+        s.shipmentType === 'FORWARD' &&
+        s.status !== CourierShipmentStatus.CANCELLED &&
+        s.status !== CourierShipmentStatus.BOOKING_FAILED,
+    );
+    if (hasActiveCourier) {
+      throw new BadRequestException(
+        'Courier-managed Delhivery shipment is active. Provider tracking states cannot be manually overwritten.',
+      );
+    }
 
     const current = order.shipment || {
       carrier: 'Pan-India Express Courier',
@@ -176,26 +447,21 @@ export class OrdersController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Purge abandoned AWAITING_PAYMENT, PENDING, and CANCELLED test orders safely' })
+  @ApiOperation({ summary: 'Purge abandoned AWAITING_PAYMENT & PENDING unpaid drafts safely' })
   async purgeUnpaidOrders(@CurrentUser() user: AuthUserPayload) {
     const candidates = await this.prisma.order.findMany({
       where: {
         status: {
-          in: [OrderStatus.AWAITING_PAYMENT, OrderStatus.PENDING, OrderStatus.CANCELLED],
+          in: [OrderStatus.AWAITING_PAYMENT, OrderStatus.PENDING],
         },
       },
       include: { payments: true },
     });
 
     const eligible = candidates.filter((o) => {
-      const hasActiveShipment = (o.shipments || []).some(
-        (s: any) =>
-          s.awbNumber &&
-          s.status !== CourierShipmentStatus.CANCELLED &&
-          s.status !== CourierShipmentStatus.BOOKING_FAILED,
-      );
+      const hasAnyShipment = (o.shipments || []).length > 0;
       const hasCapturedPayment = (o.payments || []).some((p: any) => p.status === 'CAPTURED');
-      return !hasActiveShipment && !hasCapturedPayment;
+      return !hasAnyShipment && !hasCapturedPayment;
     });
 
     if (eligible.length === 0) {
@@ -205,16 +471,14 @@ export class OrdersController {
     const ids = eligible.map((o) => o.id);
     const result = await this.prisma.$transaction(async (tx) => {
       for (const ord of eligible) {
-        if (ord.status === OrderStatus.AWAITING_PAYMENT || ord.status === OrderStatus.PENDING) {
-          for (const item of ord.items || []) {
-            await this.inventory.releaseReservedStockTx(
-              tx,
-              item.variantId,
-              item.quantity,
-              ord.id,
-              'ADMIN_PURGE_UNPAID_ORDER',
-            );
-          }
+        for (const item of ord.items || []) {
+          await this.inventory.releaseReservedStockTx(
+            tx,
+            item.variantId,
+            item.quantity,
+            ord.id,
+            'ADMIN_PURGE_UNPAID_ORDER',
+          );
         }
       }
       const deletedPayments = await tx.payment.deleteMany({ where: { orderId: { in: ids } } });
@@ -240,7 +504,7 @@ export class OrdersController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Delete a test or unshipped order and its associated payment records safely' })
+  @ApiOperation({ summary: 'Delete only unpaid draft test orders (paid/cancelled/fulfilled financial records are preserved)' })
   async deleteOrder(@Param('id') id: string, @CurrentUser() user: AuthUserPayload) {
     const order = await this.prisma.order.findUnique({
       where: { id },
@@ -248,29 +512,27 @@ export class OrdersController {
     });
     if (!order) throw new NotFoundException('Order not found.');
 
-    const hasActiveAwb = (order.shipments || []).some(
-      (s: any) =>
-        s.awbNumber &&
-        s.status !== CourierShipmentStatus.CANCELLED &&
-        s.status !== CourierShipmentStatus.BOOKING_FAILED,
+    const hasCapturedOrRefunded = (order.payments || []).some(
+      (p: any) => p.status === PaymentStatus.CAPTURED || p.status === PaymentStatus.REFUNDED,
     );
-    if (hasActiveAwb) {
+    if (
+      hasCapturedOrRefunded ||
+      (order.status !== OrderStatus.PENDING && order.status !== OrderStatus.AWAITING_PAYMENT)
+    ) {
       throw new BadRequestException(
-        'Cannot delete an order that has an active Delhivery shipment. Cancel the AWB first.',
+        'Paid, cancelled, or fulfilled order records cannot be permanently deleted. Use Cancel Order / Credit Note workflows instead.',
       );
     }
 
     await this.prisma.$transaction(async (tx) => {
-      if (order.status === OrderStatus.AWAITING_PAYMENT || order.status === OrderStatus.PENDING) {
-        for (const item of order.items || []) {
-          await this.inventory.releaseReservedStockTx(
-            tx,
-            item.variantId,
-            item.quantity,
-            order.id,
-            'ADMIN_DELETE_ORDER_RELEASE',
-          );
-        }
+      for (const item of order.items || []) {
+        await this.inventory.releaseReservedStockTx(
+          tx,
+          item.variantId,
+          item.quantity,
+          order.id,
+          'ADMIN_DELETE_ORDER_RELEASE',
+        );
       }
       await tx.payment.deleteMany({ where: { orderId: order.id } });
       await tx.order.delete({ where: { id: order.id } });
@@ -292,7 +554,7 @@ export class OrdersController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Shiprocket integration disabled (manual dispatch used)' })
+  @ApiOperation({ summary: 'Shiprocket integration disabled (Delhivery B2C used)' })
   async syncShiprocket(@Param('id') id: string) {
     const order = await this.prisma.order.findUnique({ where: { id } });
     if (!order) throw new NotFoundException('Order not found.');

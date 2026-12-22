@@ -642,19 +642,39 @@ export class ShipmentsService {
       updatedPending[shipmentIndex] = {
         ...shipment,
         status: CourierShipmentStatus.CANCELLATION_PENDING,
+        cancellationReason: reason || 'Cancelled by administrator',
         updatedBy: actor.email,
         updatedAt: new Date(),
       };
       await this.repo.saveOrderShipments(order.id, updatedPending);
 
-      const providerRes = await this.delhivery.cancelShipment(shipment.awbNumber);
+      let providerRes: { success: boolean; message?: string };
+      try {
+        providerRes = await this.delhivery.cancelShipment(shipment.awbNumber);
+      } catch (err: any) {
+        // Provider timeout / unreachable -> keep CANCELLATION_PENDING until verified!
+        await this.audit.log({
+          adminId: actor.adminId,
+          actorEmail: actor.email,
+          action: 'CANCEL_SHIPMENT_PENDING',
+          entityType: 'Shipment',
+          entityId: shipmentId,
+          details: { awbNumber: shipment.awbNumber, error: err?.message },
+        });
+        throw new BadRequestException(
+          `Cancellation status uncertain (${err?.message || 'gateway timeout'}). Shipment marked as Cancellation Pending — sync tracking before rebooking.`,
+        );
+      }
+
       if (!providerRes.success) {
-        updatedPending[shipmentIndex] = {
+        // Explicit provider rejection: restore prior active status & record failure reason
+        const restored = [...(order.shipments || [])];
+        restored[shipmentIndex] = {
           ...shipment,
           failureReason: providerRes.message || 'Delhivery rejected cancellation request.',
           updatedAt: new Date(),
         };
-        await this.repo.saveOrderShipments(order.id, updatedPending);
+        await this.repo.saveOrderShipments(order.id, restored);
         throw new BadRequestException(
           providerRes.message || 'Courier rejected cancellation request after lifecycle cutoff.',
         );
@@ -662,16 +682,32 @@ export class ShipmentsService {
     }
 
     const cancelledAt = new Date();
+    const cleanReason = (reason || 'Cancelled by administrator').trim();
     const updatedShipments = [...(order.shipments || [])];
     updatedShipments[shipmentIndex] = {
       ...shipment,
       status: CourierShipmentStatus.CANCELLED,
-      failureReason: reason || 'Cancelled by administrator',
+      cancellationReason: cleanReason,
+      cancelledBy: actor.email,
+      failureReason: cleanReason,
       cancelledAt,
       updatedBy: actor.email,
       updatedAt: cancelledAt,
     };
-    await this.repo.saveOrderShipments(order.id, updatedShipments);
+
+    const existingActivities = Array.isArray((order as any).activities) ? (order as any).activities : [];
+    const activityEntry = {
+      id: `act-${crypto.randomUUID().slice(0, 8)}`,
+      action: 'SHIPMENT_CANCELLED',
+      summary: `Shipment ${shipment.awbNumber || shipment.shipmentReference} cancelled (${cleanReason}). Order remains valid for rebooking.`,
+      actorEmail: actor.email,
+      details: { shipmentId, awbNumber: shipment.awbNumber, reason: cleanReason },
+      createdAt: cancelledAt,
+    };
+
+    await this.repo.saveOrderShipments(order.id, updatedShipments, {
+      activities: [...existingActivities, activityEntry] as any,
+    });
 
     await this.audit.log({
       adminId: actor.adminId,
@@ -679,7 +715,7 @@ export class ShipmentsService {
       action: 'CANCEL_SHIPMENT',
       entityType: 'Shipment',
       entityId: shipmentId,
-      details: { awbNumber: shipment.awbNumber, reason, autoRefunded: false },
+      details: { awbNumber: shipment.awbNumber, reason: cleanReason, autoRefunded: false, orderCancelled: false },
     });
 
     return updatedShipments[shipmentIndex];
@@ -687,9 +723,12 @@ export class ShipmentsService {
 
   async listShipments(filters?: {
     status?: string;
+    tab?: string;
     shipmentType?: string;
     search?: string;
     warehouseId?: string;
+    fromDate?: string;
+    toDate?: string;
     page?: number;
     limit?: number;
   }) {
@@ -704,6 +743,7 @@ export class ShipmentsService {
           orderId: order.id,
           orderNumber: order.orderNumber,
           orderStatus: order.status,
+          fulfillmentStatus: order.fulfillmentStatus,
           customerName: order.customerName,
           customerEmail: order.customerEmail,
           customerPhone: order.customerPhone,
@@ -714,8 +754,81 @@ export class ShipmentsService {
       }
     }
 
+    const matchesTabBucket = (s: any, bucket: string) => {
+      switch (bucket) {
+        case 'BOOKING_PENDING':
+          return (
+            s.status === CourierShipmentStatus.PENDING ||
+            s.status === CourierShipmentStatus.READY_TO_SHIP ||
+            s.status === CourierShipmentStatus.BOOKING_IN_PROGRESS ||
+            s.status === CourierShipmentStatus.BOOKING_UNKNOWN
+          );
+        case 'BOOKING_FAILED':
+          return s.status === CourierShipmentStatus.BOOKING_FAILED;
+        case 'AWAITING_PICKUP':
+          return s.status === CourierShipmentStatus.MANIFESTED;
+        case 'PICKUP_SCHEDULED':
+          return s.status === CourierShipmentStatus.PICKUP_REQUESTED;
+        case 'IN_TRANSIT':
+          return (
+            s.status === CourierShipmentStatus.PICKED_UP ||
+            s.status === CourierShipmentStatus.IN_TRANSIT
+          );
+        case 'OUT_FOR_DELIVERY':
+          return s.status === CourierShipmentStatus.OUT_FOR_DELIVERY;
+        case 'DELIVERED':
+          return s.status === CourierShipmentStatus.DELIVERED;
+        case 'NDR':
+          return s.status === CourierShipmentStatus.NDR;
+        case 'RTO':
+          return (
+            s.status === CourierShipmentStatus.RTO_INITIATED ||
+            s.status === CourierShipmentStatus.RTO_IN_TRANSIT ||
+            s.status === CourierShipmentStatus.RTO_DELIVERED
+          );
+        case 'CANCELLED':
+          return (
+            s.status === CourierShipmentStatus.CANCELLED ||
+            s.status === CourierShipmentStatus.CANCELLATION_PENDING
+          );
+        case 'EXCEPTIONS':
+          return (
+            s.status === CourierShipmentStatus.EXCEPTION ||
+            s.status === CourierShipmentStatus.BOOKING_FAILED ||
+            s.status === CourierShipmentStatus.BOOKING_UNKNOWN ||
+            s.status === CourierShipmentStatus.NDR ||
+            s.status === CourierShipmentStatus.CANCELLATION_PENDING
+          );
+        default:
+          return true;
+      }
+    };
+
+    const statusCounts: Record<string, number> = {
+      ALL: flat.length,
+      BOOKING_PENDING: 0,
+      BOOKING_FAILED: 0,
+      AWAITING_PICKUP: 0,
+      PICKUP_SCHEDULED: 0,
+      IN_TRANSIT: 0,
+      OUT_FOR_DELIVERY: 0,
+      DELIVERED: 0,
+      NDR: 0,
+      RTO: 0,
+      CANCELLED: 0,
+      EXCEPTIONS: 0,
+    };
+    const tabKeys = Object.keys(statusCounts).filter((k) => k !== 'ALL');
+    for (const item of flat) {
+      for (const key of tabKeys) {
+        if (matchesTabBucket(item, key)) statusCounts[key]++;
+      }
+    }
+
     let filtered = flat;
-    if (filters?.status && filters.status !== 'ALL') {
+    if (filters?.tab && filters.tab !== 'ALL') {
+      filtered = filtered.filter((s) => matchesTabBucket(s, filters.tab!));
+    } else if (filters?.status && filters.status !== 'ALL') {
       filtered = filtered.filter((s) => s.status === filters.status);
     }
     if (filters?.shipmentType && filters.shipmentType !== 'ALL') {
@@ -723,6 +836,18 @@ export class ShipmentsService {
     }
     if (filters?.warehouseId && filters.warehouseId !== 'ALL') {
       filtered = filtered.filter((s) => s.pickupWarehouseId === filters.warehouseId);
+    }
+    if (filters?.fromDate) {
+      const fromMs = new Date(`${filters.fromDate}T00:00:00.000Z`).getTime();
+      if (!Number.isNaN(fromMs)) {
+        filtered = filtered.filter((s) => new Date(s.createdAt).getTime() >= fromMs);
+      }
+    }
+    if (filters?.toDate) {
+      const toMs = new Date(`${filters.toDate}T23:59:59.999Z`).getTime();
+      if (!Number.isNaN(toMs)) {
+        filtered = filtered.filter((s) => new Date(s.createdAt).getTime() <= toMs);
+      }
     }
     if (filters?.search?.trim()) {
       const q = filters.search.trim().toLowerCase();
@@ -743,6 +868,7 @@ export class ShipmentsService {
       total: filtered.length,
       page,
       limit,
+      statusCounts,
       items: filtered.slice(start, start + limit),
     };
   }

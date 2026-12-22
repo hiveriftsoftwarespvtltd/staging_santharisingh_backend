@@ -9,6 +9,7 @@ import { PickupsService } from './services/pickups.service';
 import { RatesService } from './services/rates.service';
 import { ReturnsService } from './services/returns.service';
 import { RtoService } from './services/rto.service';
+import { OrderLifecycleService } from './services/order-lifecycle.service';
 import { ServiceabilityService } from './services/serviceability.service';
 import { ShipmentsService } from './services/shipments.service';
 import { TrackingService } from './services/tracking.service';
@@ -36,6 +37,7 @@ import { ShippingWebhooksController } from './shipping-webhooks.controller';
     NdrService,
     RtoService,
     ReturnsService,
+    OrderLifecycleService,
     ShippingJobsScheduler,
     ShippingService,
   ],
@@ -47,6 +49,7 @@ import { ShippingWebhooksController } from './shipping-webhooks.controller';
     RatesService,
     ShipmentsService,
     TrackingService,
+    OrderLifecycleService,
     ShippingJobsScheduler,
   ],
 })

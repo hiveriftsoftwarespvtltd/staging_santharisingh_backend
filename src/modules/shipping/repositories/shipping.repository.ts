@@ -12,6 +12,10 @@ import {
 } from '@prisma/client';
 import * as crypto from 'crypto';
 import { PrismaService } from '../../../prisma/prisma.service';
+import {
+  deriveOrderLifecycleSnapshot,
+  mapCourierToLegacyShipmentStatus,
+} from '../services/order-lifecycle.helpers';
 
 @Injectable()
 export class ShippingRepository {
@@ -250,110 +254,29 @@ export class ShippingRepository {
   }
 
   mapLegacyShipmentStatus(status: CourierShipmentStatus): ShipmentStatus {
-    switch (status) {
-      case CourierShipmentStatus.DELIVERED:
-        return ShipmentStatus.DELIVERED;
-      case CourierShipmentStatus.IN_TRANSIT:
-      case CourierShipmentStatus.OUT_FOR_DELIVERY:
-      case CourierShipmentStatus.NDR:
-        return ShipmentStatus.IN_TRANSIT;
-      case CourierShipmentStatus.PICKED_UP:
-      case CourierShipmentStatus.MANIFESTED:
-      case CourierShipmentStatus.PICKUP_REQUESTED:
-        return ShipmentStatus.DISPATCHED;
-      case CourierShipmentStatus.RTO_INITIATED:
-      case CourierShipmentStatus.RTO_IN_TRANSIT:
-      case CourierShipmentStatus.RTO_DELIVERED:
-        return ShipmentStatus.RETURNED;
-      default:
-        return ShipmentStatus.PENDING;
-    }
+    return mapCourierToLegacyShipmentStatus(status);
   }
 
   deriveFulfillmentStatus(order: any, shipments: any[]): FulfillmentStatus {
-    if (!shipments || shipments.length === 0) {
-      return order.packingCompleted ? FulfillmentStatus.PACKED : FulfillmentStatus.UNFULFILLED;
-    }
-    const forwardShipments = shipments.filter(
-      (s) => s.shipmentType === 'FORWARD' && s.status !== CourierShipmentStatus.CANCELLED,
-    );
-    if (forwardShipments.length === 0) {
-      return order.packingCompleted ? FulfillmentStatus.PACKED : FulfillmentStatus.UNFULFILLED;
-    }
-    if (forwardShipments.some((s) => s.status === CourierShipmentStatus.RTO_DELIVERED)) {
-      return FulfillmentStatus.RETURNED;
-    }
-    if (forwardShipments.every((s) => s.status === CourierShipmentStatus.DELIVERED)) {
-      return FulfillmentStatus.DELIVERED;
-    }
-    if (
-      forwardShipments.some((s) =>
-        [
-          CourierShipmentStatus.MANIFESTED,
-          CourierShipmentStatus.PICKUP_REQUESTED,
-          CourierShipmentStatus.PICKED_UP,
-          CourierShipmentStatus.IN_TRANSIT,
-          CourierShipmentStatus.OUT_FOR_DELIVERY,
-        ].includes(s.status),
-      )
-    ) {
-      return FulfillmentStatus.SHIPPED;
-    }
-    return order.packingCompleted ? FulfillmentStatus.PACKED : FulfillmentStatus.UNFULFILLED;
+    return deriveOrderLifecycleSnapshot(order, shipments).fulfillmentStatus;
   }
 
   async saveOrderShipments(orderId: string, shipments: any[], extraOrderPatch: Record<string, any> = {}) {
     const order = await this.prisma.order.findUnique({ where: { id: orderId } });
     if (!order) return null;
 
-    const latestForward = [...shipments]
-      .reverse()
-      .find((s) => s.shipmentType === 'FORWARD' && s.status !== CourierShipmentStatus.CANCELLED);
-
-    const legacySummary = latestForward
-      ? {
-          carrier: 'Delhivery B2C Express',
-          trackingNumber: latestForward.awbNumber || order.shipment?.trackingNumber || null,
-          trackingUrl:
-            latestForward.trackingUrl ||
-            (latestForward.awbNumber
-              ? `https://www.delhivery.com/track-v2/package/${latestForward.awbNumber}`
-              : null),
-          shiprocketOrderId: latestForward.shipmentReference,
-          shiprocketShipmentId: latestForward.awbNumber || null,
-          region: ShippingRegion.PAN_INDIA,
-          estimatedDeliveryDays: '3–5 business days',
-          status: this.mapLegacyShipmentStatus(latestForward.status),
-          shippedAt: latestForward.pickedUpAt || latestForward.manifestedAt || order.shipment?.shippedAt || null,
-          deliveredAt: latestForward.deliveredAt || order.shipment?.deliveredAt || null,
-        }
-      : order.shipment;
-
-    const nextFulfillment = this.deriveFulfillmentStatus(order, shipments);
-    const shouldPromoteOrderToShipped =
-      latestForward &&
-      [
-        CourierShipmentStatus.MANIFESTED,
-        CourierShipmentStatus.PICKUP_REQUESTED,
-        CourierShipmentStatus.PICKED_UP,
-        CourierShipmentStatus.IN_TRANSIT,
-        CourierShipmentStatus.OUT_FOR_DELIVERY,
-      ].includes(latestForward.status) &&
-      (order.status === OrderStatus.PAID || order.status === OrderStatus.PROCESSING);
-
-    const shouldPromoteOrderToDelivered =
-      latestForward?.status === CourierShipmentStatus.DELIVERED &&
-      order.status !== OrderStatus.REFUNDED &&
-      order.status !== OrderStatus.CANCELLED;
+    const mergedOrder = { ...order, ...extraOrderPatch };
+    const lifecycle = deriveOrderLifecycleSnapshot(mergedOrder, shipments);
 
     return this.prisma.order.update({
       where: { id: orderId },
       data: {
         shipments: { set: shipments as any },
-        ...(legacySummary ? { shipment: { set: legacySummary as any } } : {}),
-        fulfillmentStatus: nextFulfillment,
-        ...(shouldPromoteOrderToShipped ? { status: OrderStatus.SHIPPED } : {}),
-        ...(shouldPromoteOrderToDelivered ? { status: OrderStatus.DELIVERED } : {}),
+        ...(lifecycle.legacyShipmentSummary
+          ? { shipment: { set: lifecycle.legacyShipmentSummary as any } }
+          : {}),
+        fulfillmentStatus: lifecycle.fulfillmentStatus,
+        status: lifecycle.orderStatus,
         ...extraOrderPatch,
       },
       include: { payments: true },

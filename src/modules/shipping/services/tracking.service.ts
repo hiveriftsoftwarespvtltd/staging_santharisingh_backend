@@ -5,6 +5,10 @@ import { MailerService } from '../../../common/services/mailer.service';
 import { DelhiveryClient } from '../providers/delhivery/delhivery.client';
 import { NormalizedTrackingPayload } from '../providers/courier.interface';
 import { ShippingRepository } from '../repositories/shipping.repository';
+import {
+  buildCustomerFulfillmentLabel,
+  PHYSICAL_DISPATCH_SHIPMENT_STATUSES,
+} from './order-lifecycle.helpers';
 
 const TERMINAL_STATUSES = new Set<CourierShipmentStatus>([
   CourierShipmentStatus.DELIVERED,
@@ -256,77 +260,115 @@ export class TrackingService {
 
   /**
    * Builds a safe customer-facing tracking timeline (never exposes raw tokens, admin notes, or provider errors).
+   * Strictly ensures AWB manifestation stays at "Shipment Booked" and "Picked Up" completes only after courier pickup scan.
    */
   buildCustomerTrackingView(order: any) {
-    const forward = [...(order.shipments || [])]
+    const allShipments: any[] = Array.isArray(order.shipments) ? order.shipments : [];
+    const forward = [...allShipments]
       .reverse()
-      .find((s: any) => s.shipmentType === 'FORWARD' && s.status !== CourierShipmentStatus.CANCELLED);
+      .find(
+        (s: any) =>
+          s.shipmentType === 'FORWARD' &&
+          s.status !== CourierShipmentStatus.CANCELLED &&
+          s.status !== CourierShipmentStatus.BOOKING_FAILED,
+      );
+    const reverse = [...allShipments].reverse().find((s: any) => s.shipmentType === 'REVERSE');
 
     const status = forward?.status || null;
-    const isCancelled = order.status === 'CANCELLED' || status === CourierShipmentStatus.CANCELLED;
+    const isOrderCancelled = order.status === 'CANCELLED';
     const isRto =
       status === CourierShipmentStatus.RTO_INITIATED ||
       status === CourierShipmentStatus.RTO_IN_TRANSIT ||
       status === CourierShipmentStatus.RTO_DELIVERED;
     const isNdr = status === CourierShipmentStatus.NDR;
+    const pickupScheduled =
+      status === CourierShipmentStatus.PICKUP_REQUESTED ||
+      forward?.pickupStatus === 'SCHEDULED';
+
+    const hasPickedUp = Boolean(
+      forward && PHYSICAL_DISPATCH_SHIPMENT_STATUSES.has(forward.status),
+    );
+    const hasInTransit = Boolean(
+      forward &&
+        [
+          CourierShipmentStatus.IN_TRANSIT,
+          CourierShipmentStatus.OUT_FOR_DELIVERY,
+          CourierShipmentStatus.NDR,
+          CourierShipmentStatus.DELIVERED,
+        ].includes(forward.status),
+    );
+    const hasOutForDelivery = Boolean(
+      forward &&
+        [CourierShipmentStatus.OUT_FOR_DELIVERY, CourierShipmentStatus.DELIVERED].includes(
+          forward.status,
+        ),
+    );
+    const isDelivered =
+      order.status === 'DELIVERED' || forward?.status === CourierShipmentStatus.DELIVERED;
+
+    const isPaid = order.status !== 'PENDING' && order.status !== 'AWAITING_PAYMENT';
 
     const steps = [
-      { key: 'CONFIRMED', label: 'Order Confirmed', completed: true },
       {
-        key: 'PROCESSING',
-        label: 'Processing',
-        completed: order.status !== 'PENDING' && order.status !== 'AWAITING_PAYMENT',
+        key: 'CONFIRMED',
+        label: 'Order Confirmed',
+        completed: isPaid,
+        timestamp: isPaid ? order.createdAt : null,
       },
-      { key: 'PACKED', label: 'Packed', completed: Boolean(order.packingCompleted || forward) },
       {
-        key: 'SHIPPED',
-        label: 'Shipped',
-        completed: Boolean(
-          forward &&
-            [
-              CourierShipmentStatus.MANIFESTED,
-              CourierShipmentStatus.PICKUP_REQUESTED,
-              CourierShipmentStatus.PICKED_UP,
-              CourierShipmentStatus.IN_TRANSIT,
-              CourierShipmentStatus.OUT_FOR_DELIVERY,
-              CourierShipmentStatus.DELIVERED,
-            ].includes(forward.status),
-        ),
+        key: 'PACKED',
+        label: 'Packed',
+        completed: Boolean(order.packingCompleted || forward),
+        timestamp: order.packedAt || null,
+      },
+      {
+        key: 'SHIPMENT_BOOKED',
+        label: 'Shipment Booked',
+        completed: Boolean(forward?.awbNumber),
+        timestamp: forward?.manifestedAt || null,
+      },
+      {
+        key: 'PICKED_UP',
+        label: 'Picked Up',
+        completed: hasPickedUp,
+        timestamp: forward?.pickedUpAt || null,
       },
       {
         key: 'IN_TRANSIT',
         label: 'In Transit',
-        completed: Boolean(
-          forward &&
-            [
-              CourierShipmentStatus.IN_TRANSIT,
-              CourierShipmentStatus.OUT_FOR_DELIVERY,
-              CourierShipmentStatus.DELIVERED,
-            ].includes(forward.status),
-        ),
+        completed: hasInTransit,
+        timestamp: null,
       },
       {
         key: 'OUT_FOR_DELIVERY',
         label: 'Out for Delivery',
-        completed: Boolean(
-          forward &&
-            [
-              CourierShipmentStatus.OUT_FOR_DELIVERY,
-              CourierShipmentStatus.DELIVERED,
-            ].includes(forward.status),
-        ),
+        completed: hasOutForDelivery,
+        timestamp: null,
       },
       {
         key: 'DELIVERED',
         label: 'Delivered',
-        completed: forward?.status === CourierShipmentStatus.DELIVERED || order.status === 'DELIVERED',
+        completed: isDelivered,
+        timestamp: forward?.deliveredAt || null,
       },
     ];
 
     let advisoryMessage: string | null = null;
-    if (isCancelled) advisoryMessage = 'This order or shipment has been cancelled.';
-    else if (isRto) advisoryMessage = 'Your package is returning to our warehouse. Our care team will assist with your resolution.';
-    else if (isNdr) advisoryMessage = 'A delivery attempt could not be completed. Delivery is being rescheduled.';
+    if (isOrderCancelled) {
+      advisoryMessage = order.cancellationReason
+        ? `Order cancelled: ${order.cancellationReason}`
+        : 'This order has been cancelled.';
+    } else if (isRto) {
+      advisoryMessage =
+        'Your parcel is being returned to our warehouse. Our care team will assist you shortly.';
+    } else if (isNdr) {
+      const latestNdr = (forward?.ndrCases || [])[0];
+      advisoryMessage = latestNdr?.failureReason
+        ? `Delivery attempt unsuccessful: ${latestNdr.failureReason}`
+        : 'A delivery attempt could not be completed. Delivery is being rescheduled.';
+    } else if (pickupScheduled && status === CourierShipmentStatus.PICKUP_REQUESTED) {
+      advisoryMessage = 'Courier pickup scheduled from our Delhi warehouse.';
+    }
 
     const safeEvents = (forward?.trackingEvents || []).map((ev: any) => ({
       status: String(ev.mappedStatus || '').replace(/_/g, ' '),
@@ -335,21 +377,89 @@ export class TrackingService {
       timestamp: ev.eventTime,
     }));
 
+    const rtoEvents = isRto
+      ? [
+          {
+            key: 'RTO_INITIATED',
+            label: 'Return to Origin Initiated',
+            completed: true,
+          },
+          {
+            key: 'RTO_IN_TRANSIT',
+            label: 'Returning to Origin Warehouse',
+            completed:
+              status === CourierShipmentStatus.RTO_IN_TRANSIT ||
+              status === CourierShipmentStatus.RTO_DELIVERED,
+          },
+          {
+            key: 'RTO_DELIVERED',
+            label: 'Returned to Warehouse',
+            completed: status === CourierShipmentStatus.RTO_DELIVERED,
+          },
+        ]
+      : null;
+
+    const reverseTimeline = reverse
+      ? [
+          { key: 'REV_BOOKED', label: 'Reverse Pickup Booked', completed: Boolean(reverse.awbNumber) },
+          {
+            key: 'REV_PICKED',
+            label: 'Parcel Picked Up',
+            completed: [
+              CourierShipmentStatus.PICKED_UP,
+              CourierShipmentStatus.IN_TRANSIT,
+              CourierShipmentStatus.OUT_FOR_DELIVERY,
+              CourierShipmentStatus.DELIVERED,
+            ].includes(reverse.status),
+          },
+          {
+            key: 'REV_TRANSIT',
+            label: 'Returning to Warehouse',
+            completed: [
+              CourierShipmentStatus.IN_TRANSIT,
+              CourierShipmentStatus.OUT_FOR_DELIVERY,
+              CourierShipmentStatus.DELIVERED,
+            ].includes(reverse.status),
+          },
+          {
+            key: 'REV_DELIVERED',
+            label: 'Received at Warehouse',
+            completed: reverse.status === CourierShipmentStatus.DELIVERED,
+          },
+        ]
+      : null;
+
     return {
       orderNumber: order.orderNumber,
       orderStatus: order.status,
-      courier: forward ? 'Delhivery B2C Express' : order.shipment?.carrier || 'Delhivery B2C Express',
-      awbNumber: forward?.awbNumber || order.shipment?.trackingNumber || null,
+      fulfillmentStatus: order.fulfillmentStatus,
+      fulfillmentLabel: buildCustomerFulfillmentLabel(order),
+      pickupScheduled,
+      isCancelled: isOrderCancelled,
+      cancellationReason: order.cancellationReason || null,
+      cancelledAt: order.cancelledAt || null,
+      isNdr,
+      isRto,
+      rtoTimeline: rtoEvents,
+      reverseTimeline,
+      courier: 'Delhivery B2C Express',
+      awbNumber: !isOrderCancelled ? forward?.awbNumber || null : null,
       trackingUrl:
-        forward?.trackingUrl ||
-        (forward?.awbNumber
-          ? `https://www.delhivery.com/track-v2/package/${forward.awbNumber}`
-          : null),
-      currentShipmentStatus: status || order.shipment?.status || 'PREPARING',
+        !isOrderCancelled && forward?.awbNumber
+          ? forward.trackingUrl || `https://www.delhivery.com/track-v2/package/${forward.awbNumber}`
+          : null,
+      currentShipmentStatus: isOrderCancelled
+        ? 'CANCELLED'
+        : status || (order.packingCompleted ? 'READY_TO_SHIP' : 'PREPARING'),
+      lastUpdatedAt:
+        forward?.lastTrackingSyncAt ||
+        forward?.updatedAt ||
+        order.updatedAt ||
+        order.createdAt,
       advisoryMessage,
       steps,
-      shipmentsCount: (order.shipments || []).length,
-      shipments: (order.shipments || []).map((s: any) => ({
+      shipmentsCount: allShipments.length,
+      shipments: allShipments.map((s: any) => ({
         id: s.id,
         shipmentReference: s.shipmentReference,
         shipmentType: s.shipmentType,
@@ -357,6 +467,8 @@ export class TrackingService {
         status: s.status,
         trackingUrl: s.trackingUrl,
         items: s.itemAllocations,
+        cancelledAt: s.cancelledAt || null,
+        cancellationReason: s.cancellationReason || null,
       })),
       events: safeEvents,
       returnRequests: (order.returnRequests || []).map((r: any) => ({

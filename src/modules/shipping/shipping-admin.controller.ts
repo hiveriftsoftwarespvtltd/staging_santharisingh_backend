@@ -32,6 +32,7 @@ import { RtoService } from './services/rto.service';
 import { ShipmentsService } from './services/shipments.service';
 import { TrackingService } from './services/tracking.service';
 import { WarehousesService } from './services/warehouses.service';
+import { OrderLifecycleService } from './services/order-lifecycle.service';
 import { ShippingJobsScheduler } from './services/jobs.scheduler';
 
 @ApiTags('Admin Shipping & Delhivery Logistics')
@@ -52,6 +53,7 @@ export class ShippingAdminController {
     private readonly rto: RtoService,
     private readonly returns: ReturnsService,
     private readonly rates: RatesService,
+    private readonly lifecycle: OrderLifecycleService,
     private readonly jobs: ShippingJobsScheduler,
   ) {}
 
@@ -62,20 +64,26 @@ export class ShippingAdminController {
   }
 
   @Get('shipments')
-  @ApiOperation({ summary: 'List paginated Delhivery shipments with search and filters' })
+  @ApiOperation({ summary: 'List paginated Delhivery shipments with search, date filters, and human-friendly bucket counts' })
   listShipments(
     @Query('status') status?: string,
+    @Query('tab') tab?: string,
     @Query('shipmentType') shipmentType?: string,
     @Query('search') search?: string,
     @Query('warehouseId') warehouseId?: string,
+    @Query('fromDate') fromDate?: string,
+    @Query('toDate') toDate?: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
   ) {
     return this.shipments.listShipments({
       status,
+      tab,
       shipmentType,
       search,
       warehouseId,
+      fromDate,
+      toDate,
       page: page ? Number(page) : 1,
       limit: limit ? Number(limit) : 25,
     });
@@ -84,7 +92,13 @@ export class ShippingAdminController {
   @Post('orders/:orderId/pack')
   @ApiOperation({ summary: 'Mark prepaid domestic order packing as completed' })
   markOrderPacked(@Param('orderId') orderId: string, @CurrentUser() user: AuthUserPayload) {
-    return this.shipments.markOrderPacked(orderId, user);
+    return this.lifecycle.markPacked(orderId, user);
+  }
+
+  @Post('orders/:orderId/start-processing')
+  @ApiOperation({ summary: 'Move confirmed prepaid order into Processing stage' })
+  startProcessing(@Param('orderId') orderId: string, @CurrentUser() user: AuthUserPayload) {
+    return this.lifecycle.startProcessing(orderId, user);
   }
 
   @Post('shipments')
@@ -197,6 +211,15 @@ export class ShippingAdminController {
   @ApiOperation({ summary: 'List warehouse pickup requests' })
   listPickups() {
     return this.pickups.listPickups();
+  }
+
+  @Get('pickup-slots')
+  @ApiOperation({ summary: 'Get configured warehouse pickup request windows in Asia/Kolkata' })
+  getPickupSlots(
+    @Query('warehouseId') warehouseId?: string,
+    @Query('date') date?: string,
+  ) {
+    return this.pickups.getPickupSlots(warehouseId, date);
   }
 
   @Post('pickups')

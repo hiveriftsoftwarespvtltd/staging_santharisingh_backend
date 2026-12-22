@@ -93,12 +93,27 @@ enum CourierShipmentStatus {
 
 enum FulfillmentStatus {
   UNFULFILLED
+  PROCESSING
   PARTIALLY_PACKED
   PACKED
+  SHIPMENT_BOOKED
+  PICKUP_SCHEDULED
   PARTIALLY_SHIPPED
   SHIPPED
+  IN_TRANSIT
+  OUT_FOR_DELIVERY
   DELIVERED
+  DELIVERY_EXCEPTION
+  RTO_INITIATED
   RETURNED
+  CANCELLED
+}
+
+enum CancellationState {
+  NONE
+  PENDING
+  CANCELLED
+  ACTION_REQUIRED
 }
 
 enum ShipmentType {
@@ -389,6 +404,8 @@ model Product {
   ogImageUrl        String?
   categoryName      String                    @default("Herbal Capsules")
   categorySlug      String                    @default("herbal-capsules")
+  hsnCode           String?
+  gstRate           Float?
   images            ProductImageData[]
   content           ProductContentData?
   ingredients       ProductIngredientData[]
@@ -497,6 +514,13 @@ model Order {
   fulfillmentStatus FulfillmentStatus @default(UNFULFILLED)
   packingCompleted  Boolean           @default(false)
   packedAt          DateTime?
+  cancellationStatus CancellationState @default(NONE)
+  cancellationReason String?
+  cancelledAt        DateTime?
+  cancelledBy        String?
+  inventoryRestoredAt DateTime?
+  invoice            InvoiceData?
+  activities         OrderActivityData[]
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
 
@@ -583,6 +607,12 @@ model AdminSettings {
   codFee                   Float                 @default(0)
   razorpayTestMode         Boolean               @default(false)
   seoDefaults              Json
+  businessLegalName        String?
+  businessGstin            String?
+  businessState            String?               @default("Delhi")
+  invoicePrefix            String                @default("SA-INV")
+  invoiceCounter           Int                   @default(0)
+  invoiceDeclarations      String?
   shippingSettings         ShippingSettingsData?
   warehouses               PickupWarehouseData[]
   pickupRequests           PickupRequestData[]
@@ -738,6 +768,8 @@ type CourierShipmentData {
   pickedUpAt              DateTime?
   deliveredAt             DateTime?
   cancelledAt             DateTime?
+  cancellationReason      String?
+  cancelledBy             String?
   createdBy               String?
   updatedBy               String?
   createdAt               DateTime                    @default(now())
@@ -748,6 +780,71 @@ type CourierShipmentData {
   ndrCases                NdrCaseData[]
   rtoRecord               RtoRecordData?
   shippingCosts           ShippingCostRecordData[]
+}
+
+type InvoiceItemData {
+  productId     String
+  variantId     String
+  productName   String
+  variantTitle  String
+  sku           String
+  hsnCode       String?
+  quantity      Int
+  unitPrice     Float
+  discount      Float    @default(0)
+  taxableAmount Float
+  gstRate       Float    @default(0)
+  cgstAmount    Float    @default(0)
+  sgstAmount    Float    @default(0)
+  igstAmount    Float    @default(0)
+  totalAmount   Float
+}
+
+type InvoiceData {
+  invoiceNumber    String
+  invoiceDate      DateTime
+  orderNumber      String
+  paymentRef       String?
+  sellerLegalName  String
+  sellerAddress    String
+  sellerPhone      String?
+  sellerEmail      String?
+  sellerGstin      String?
+  sellerState      String?
+  customerName     String
+  customerEmail    String
+  customerPhone    String
+  billingAddress   Json
+  shippingAddress  Json
+  items            InvoiceItemData[]
+  subtotalAmount   Float
+  discountAmount   Float    @default(0)
+  taxableAmount    Float
+  gstRate          Float    @default(0)
+  cgstAmount       Float    @default(0)
+  sgstAmount       Float    @default(0)
+  igstAmount       Float    @default(0)
+  shippingAmount   Float    @default(0)
+  totalAmount      Float
+  paymentStatus    String
+  amountPaid       Float
+  taxConfigured    Boolean  @default(false)
+  taxConfigBlocker String?
+  declarations     String
+  creditNoteNumber String?
+  creditNoteDate   DateTime?
+  creditNoteReason String?
+  isVoided         Boolean  @default(false)
+  createdAt        DateTime @default(now())
+}
+
+type OrderActivityData {
+  id         String
+  action     String
+  summary    String
+  actorEmail String?
+  details    Json?
+  createdAt  DateTime @default(now())
 }
 
 type ReturnRequestData {
