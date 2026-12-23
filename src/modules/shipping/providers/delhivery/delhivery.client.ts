@@ -211,6 +211,33 @@ export class DelhiveryClient implements CourierProviderPort {
    * Executes HTTP requests with timeout and sanitized logging.
    * Retries ONLY idempotent read (`GET`) calls with exponential backoff + jitter.
    */
+  private extractProviderErrorMessage(parsed: any, statusCode: number): string {
+    if (!parsed) return `Delhivery API returned HTTP ${statusCode}`;
+    if (typeof parsed === 'string') return parsed.trim() || `Delhivery API returned HTTP ${statusCode}`;
+
+    const direct =
+      parsed.rmk ||
+      parsed.message ||
+      parsed.detail ||
+      parsed.error ||
+      parsed.prepaid ||
+      parsed.pr_exist;
+    if (typeof direct === 'string' && direct.trim()) {
+      return direct.trim();
+    }
+
+    if (typeof parsed === 'object') {
+      for (const [, val] of Object.entries(parsed)) {
+        if (typeof val === 'string' && val.trim()) return val.trim();
+        if (Array.isArray(val) && typeof val[0] === 'string' && val[0].trim()) {
+          return val[0].trim();
+        }
+      }
+    }
+
+    return `Delhivery API returned HTTP ${statusCode}`;
+  }
+
   private async requestJson<T = any>(params: {
     operation: string;
     method: 'GET' | 'POST';
@@ -285,6 +312,7 @@ export class DelhiveryClient implements CourierProviderPort {
         }
 
         if (!res.ok) {
+          const providerMsg = this.extractProviderErrorMessage(parsed, res.status);
           await this.logApiCall({
             operation: params.operation,
             method: params.method,
@@ -294,12 +322,9 @@ export class DelhiveryClient implements CourierProviderPort {
             responseSummary: parsed,
             success: false,
             durationMs,
-            errorMessage: `HTTP ${res.status}`,
+            errorMessage: providerMsg,
           });
-          throw new DelhiveryApiUnavailableError(
-            parsed?.rmk || parsed?.message || `Delhivery API returned HTTP ${res.status}`,
-            res.status,
-          );
+          throw new DelhiveryApiUnavailableError(providerMsg, res.status);
         }
 
         await this.logApiCall({
@@ -637,7 +662,7 @@ export class DelhiveryClient implements CourierProviderPort {
         pickup_location: input.pickupLocation,
         pickup_date: input.pickupDate,
         pickup_time: input.pickupTime,
-        expected_package_count: String(input.expectedPackageCount),
+        expected_package_count: Number(input.expectedPackageCount),
       },
       idempotentRead: false,
     });
@@ -647,7 +672,7 @@ export class DelhiveryClient implements CourierProviderPort {
     return {
       success: ok,
       providerPickupId: pickupId,
-      message: data?.message || data?.pr_exist || undefined,
+      message: data?.message || data?.prepaid || data?.pr_exist || undefined,
       rawResponse: data,
     };
   }

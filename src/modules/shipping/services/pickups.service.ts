@@ -157,7 +157,8 @@ export class PickupsService {
     const candidateOrdersShipments: Array<{ order: any; shipment: any; idx: number }> = [];
     for (const order of orders) {
       (order.shipments || []).forEach((s: any, idx: number) => {
-        const matchesWarehouse = s.pickupWarehouseId === dto.warehouseId;
+        const matchesWarehouse =
+          s.pickupWarehouseId === dto.warehouseId || (!s.pickupWarehouseId && wh.isDefaultPickup);
         const matchesSelected =
           !dto.shipmentIds || dto.shipmentIds.length === 0 || dto.shipmentIds.includes(s.id);
         const eligible =
@@ -198,7 +199,10 @@ export class PickupsService {
         }
       } catch (err: any) {
         status = PickupScheduleStatus.FAILED;
-        failureReason = err?.message || 'Pickup request failed';
+        const rawMsg = String(err?.message || 'Pickup request failed');
+        failureReason = /wallet balance/i.test(rawMsg)
+          ? `Delhivery wallet issue: ${rawMsg}. Please recharge your Delhivery One wallet above ₹500 to schedule pickups.`
+          : rawMsg;
       }
     } else {
       throw new BadRequestException(

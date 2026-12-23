@@ -537,4 +537,41 @@ describe('Order Lifecycle, Cancellation Reconciliation, Tracking Sync & Invoice 
       ),
     ).rejects.toThrow(BadRequestException);
   });
+
+  it('surfaces Delhivery wallet balance 400 reason clearly instead of generic HTTP 400', async () => {
+    const { DelhiveryClient } = await import('../providers/delhivery/delhivery.client');
+    const mockConfig: any = {
+      get: (k: string) =>
+        ({
+          DELHIVERY_ENV: 'production',
+          DELHIVERY_API_TOKEN: 'dummy_token',
+          DELHIVERY_ENABLED: true,
+        })[k],
+    };
+    const mockRepo: any = { createApiLog: jest.fn(async () => undefined) };
+    const client = new DelhiveryClient(mockConfig, mockRepo);
+
+    const origFetch = global.fetch;
+    global.fetch = jest.fn(async () => ({
+      ok: false,
+      status: 400,
+      text: async () =>
+        JSON.stringify({
+          prepaid: 'Client wallet balance is 457.99 which is less than 500.0',
+        }),
+    })) as any;
+
+    try {
+      await expect(
+        client.requestPickup({
+          pickupLocation: 'SANT HARI SINGH B2C',
+          pickupDate: '2027-01-15',
+          pickupTime: '16:00:00',
+          expectedPackageCount: 1,
+        }),
+      ).rejects.toThrow(/Client wallet balance is 457\.99 which is less than 500\.0/);
+    } finally {
+      global.fetch = origFetch;
+    }
+  });
 });
